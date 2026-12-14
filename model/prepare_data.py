@@ -74,22 +74,29 @@ def main():
     ap.add_argument("--val-share", type=float, default=0.01)
     ap.add_argument("--sft-val-share", type=float, default=0.05)
     ap.add_argument("--seed", type=int, default=1337)
+    ap.add_argument("--sft-only", action="store_true",
+                    help="reuse the saved tokenizer and rebuild only the instruction data "
+                         "(use after pretraining: a new tokenizer would break the trained model)")
     args = ap.parse_args()
     assert args.vocab_size < 65536, "uint16 needs a vocabulary under 65,536"
     rng = random.Random(args.seed)
 
     tok_path = ROOT / "model" / "robodad_tok.json"
-    tok = train_tokenizer(args.corpus, args.vocab_size, tok_path)
+    if args.sft_only:
+        tok = Tokenizer.from_file(str(tok_path))
+    else:
+        tok = train_tokenizer(args.corpus, args.vocab_size, tok_path)
     vocab = tok.get_vocab_size()
     print(f"tokenizer: {vocab} tokens -> {tok_path}")
     for s in SPECIAL:
         assert tok.token_to_id(s) is not None, f"missing special token {s}"
 
     # Pretraining text: documents separated by <|endoftext|>.
-    text = Path(args.corpus).read_text(encoding="utf-8")
-    docs = [d.strip() + EOT for d in text.split(EOT) if d.strip()]
-    train, val = split_docs(docs, args.val_share, rng)
-    write_split("robodad", encode_docs(tok, train), encode_docs(tok, val), vocab, args.nanogpt_dir)
+    if not args.sft_only:
+        text = Path(args.corpus).read_text(encoding="utf-8")
+        docs = [d.strip() + EOT for d in text.split(EOT) if d.strip()]
+        train, val = split_docs(docs, args.val_share, rng)
+        write_split("robodad", encode_docs(tok, train), encode_docs(tok, val), vocab, args.nanogpt_dir)
 
     # Instruction pairs end with <|end|>; jokes span lines, so split on the token.
     text = Path(args.instructions).read_text(encoding="utf-8")

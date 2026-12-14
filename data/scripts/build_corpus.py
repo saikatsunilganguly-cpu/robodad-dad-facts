@@ -24,8 +24,8 @@ from pathlib import Path
 
 from dadify import dadify, dadify_fact, dadify_joke, load_facts, load_jokes
 from voice import (
-    CATEGORY_LABELS, DECLINE_PROMPTS, DECLINES, FACT_PROMPTS, JOKE_PROMPTS,
-    NICKNAMES, SURPRISE_PROMPTS,
+    CATEGORY_LABELS, DECLINE_PROMPTS, DECLINES, FACT_PROMPTS, GENERIC_FACT_PROMPTS,
+    JOKE_PROMPTS, NICKNAMES, SURPRISE_PROMPTS,
 )
 
 DATA = Path(__file__).resolve().parents[1]
@@ -81,18 +81,22 @@ def instruction_pairs(facts, jokes, rng, forms_per_fact, decline_share,
                       max_joke_pairs, surprise_pairs):
     pairs, kinds = [], {"fact": 0, "joke": 0, "surprise_fact": 0, "surprise_joke": 0}
     for r in facts:
-        label = CATEGORY_LABELS.get(r["category"], "fun")
-        for q in rng.sample(FACT_PROMPTS, min(forms_per_fact, len(FACT_PROMPTS))):
-            pairs.append(pair(q.format(label=label), dadify_fact(r["fact"], rng)))
+        labels = CATEGORY_LABELS.get(r["category"], ["fun stuff"])
+        for _ in range(forms_per_fact):
+            if rng.random() < 0.2:
+                q = rng.choice(GENERIC_FACT_PROMPTS)
+            else:
+                q = rng.choice(FACT_PROMPTS).format(label=rng.choice(labels))
+            pairs.append(pair(q, dadify_fact(r["fact"], rng)))
             kinds["fact"] += 1
-    # Cap joke pairs so 5,000 jokes don't drown out about 150 facts.
+    # Keep jokes about level with facts, so the model doesn't lean towards jokes.
     for setup, punch in rng.sample(jokes, min(max_joke_pairs, len(jokes))):
         pairs.append(pair(rng.choice(JOKE_PROMPTS), dadify_joke(setup, punch, rng)))
         kinds["joke"] += 1
 
-    # "Surprise me." answers: a fair coin flip between a fact and a joke.
-    for _ in range(surprise_pairs):
-        if rng.random() < 0.5 or not jokes:
+    # "Surprise me." answers: exactly half facts and half jokes, so the split is fair.
+    for i in range(surprise_pairs):
+        if i % 2 == 0 or not jokes:
             r = rng.choice(facts)
             pairs.append(pair(rng.choice(SURPRISE_PROMPTS), dadify_fact(r["fact"], rng)))
             kinds["surprise_fact"] += 1
@@ -118,12 +122,15 @@ def main():
     ap.add_argument("--stories-file")
     ap.add_argument("--no-stories", action="store_true",
                     help="skip TinyStories: dad material and instructions only (offline preview)")
-    ap.add_argument("--jokes", default=str(DATA / "jokes_clean.csv"))
+    ap.add_argument("--jokes", default=str(DATA / "jokes_clean.csv"),
+                    help="joke pool for the pretraining corpus (filtered by script)")
+    ap.add_argument("--instruction-jokes", default=str(DATA / "jokes_demo.csv"),
+                    help="jokes for instruction data: hand-read only, so the model learns from checked jokes")
     ap.add_argument("--dad-share", type=float, default=0.40)
     ap.add_argument("--variants", type=int, default=20, help="wrappings per fact")
-    ap.add_argument("--forms-per-fact", type=int, default=4)
+    ap.add_argument("--forms-per-fact", type=int, default=12)
     ap.add_argument("--decline-share", type=float, default=0.10)
-    ap.add_argument("--max-joke-pairs", type=int, default=1000)
+    ap.add_argument("--max-joke-pairs", type=int, default=400)
     ap.add_argument("--surprise-pairs", type=int, default=600)
     ap.add_argument("--include-unverified", action="store_true")
     ap.add_argument("--seed", type=int, default=1337)
@@ -143,11 +150,12 @@ def main():
     OUT.mkdir(exist_ok=True)
     (OUT / "corpus.txt").write_text(f"\n{EOT}\n".join(docs) + f"\n{EOT}\n", encoding="utf-8")
 
-    pairs, kinds = instruction_pairs(facts, jokes, rng, args.forms_per_fact, args.decline_share,
+    sft_jokes = load_jokes(args.instruction_jokes) if Path(args.instruction_jokes).exists() else jokes
+    pairs, kinds = instruction_pairs(facts, sft_jokes, rng, args.forms_per_fact, args.decline_share,
                                      args.max_joke_pairs, args.surprise_pairs)
     (OUT / "instructions.txt").write_text("\n".join(pairs) + "\n", encoding="utf-8")
 
-    print(f"Facts used: {len(facts)} | jokes: {len(jokes)} | stories: {len(stories)}")
+    print(f"Facts used: {len(facts)} | corpus jokes: {len(jokes)} | instruction jokes: {len(sft_jokes)} | stories: {len(stories)}")
     print(f"corpus.txt: {len(docs)} documents, dad material {share:.0%} of characters")
     print(f"instructions.txt: {len(pairs)} pairs {kinds}")
 
