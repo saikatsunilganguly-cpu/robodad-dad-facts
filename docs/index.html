@@ -229,6 +229,7 @@
   function stop() {
     run++;
     clearTimeout(timer);
+    cancelAnimationFrame(raf);
     audio.pause();
     audio.onended = null;
   }
@@ -264,16 +265,57 @@
   const readMs = (t) => Math.max(1400, t.split(/\s+/).length * 380);  // fallback when audio can't play
   const pickOne = (list) => list[Math.floor(Math.random() * list.length)];
 
+  // Lip sync: the mouth follows the loudness of the voice clip, read through Web Audio.
+  let actx = null, raf = 0;
+  function mouthLoop(who, getLevel) {
+    cancelAnimationFrame(raf);
+    let smooth = 0;
+    const tick = () => {
+      const lvl = getLevel();
+      if (lvl == null) { RobodadScene.talk(who, null); return; }
+      smooth = smooth * 0.45 + lvl * 0.55;
+      RobodadScene.talk(who, smooth);
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+  }
+
   // Resolves when the clip ends, or after a readable pause if it can't play.
-  function speak(src, text) {
+  // While it plays, the speaker's mouth moves with the sound.
+  function speak(src, text, who) {
     return new Promise((resolve) => {
       audio = new Audio(src);
-      let done = false;
-      const finish = () => { if (!done) { done = true; resolve(); } };
+      let done = false, faking = false, fakeStart = 0;
+      const finish = () => { if (!done) { done = true; cancelAnimationFrame(raf); RobodadScene.talk(who, null); resolve(); } };
       audio.onended = finish;
-      const fallback = () => { timer = setTimeout(finish, readMs(text)); };
+      let analyser = null, buf = null;
+      try {
+        actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+        if (actx.state === "suspended") actx.resume();
+        const srcNode = actx.createMediaElementSource(audio);
+        analyser = actx.createAnalyser();
+        analyser.fftSize = 512;
+        srcNode.connect(analyser);
+        analyser.connect(actx.destination);
+        buf = new Uint8Array(analyser.fftSize);
+      } catch (e) { analyser = null; }
+      const level = () => {
+        if (done) return null;
+        if (faking || !analyser) {  // no sound: flap in a talking rhythm so the line still reads as speech
+          const t = (performance.now() - fakeStart) / 1000;
+          return Math.max(0, 0.45 + 0.45 * Math.sin(t * 17) * Math.sin(t * 5.3));
+        }
+        analyser.getByteTimeDomainData(buf);
+        let sum = 0;
+        for (let i = 0; i < buf.length; i++) { const v = (buf[i] - 128) / 128; sum += v * v; }
+        return Math.min(1, Math.sqrt(sum / buf.length) * 5.5);
+      };
+      const fallback = () => {
+        faking = true; fakeStart = performance.now();
+        timer = setTimeout(finish, readMs(text));
+      };
       audio.onerror = fallback;
-      audio.play().catch(fallback);
+      audio.play().then(() => mouthLoop(who, level)).catch(() => { fallback(); mouthLoop(who, level); });
     });
   }
 
@@ -306,7 +348,7 @@
 
     scene.set({ dad: "ask", kids: "listen" });
     say("dad", esc(question));
-    await speak(qSrc, question); if (!live()) return;
+    await speak(qSrc, question, "dad"); if (!live()) return;
 
     scene.set({ dad: "think", kids: "wait" });
     const pause = say("dad", `<span class="dots"><span>.</span><span>.</span><span>.</span></span>`);
@@ -315,14 +357,14 @@
     scene.set({ dad: isFact ? "proud" : "cheesy", kids: "wait" });
     pause.classList.add("answer");
     pause.innerHTML = `<span class="sr">Dad: </span>${esc(answer)}`;
-    await speak(aSrc, answer); if (!live()) return;
+    await speak(aSrc, answer, "dad"); if (!live()) return;
 
     const mood = isFact ? "fact" : jokeMood();
     const r = pickOne(reactions[mood]);
     scene.set({ dad: isFact ? "proud" : "cheesy", kids: mood === "fact" ? "amazed" : mood });
     say(r.kid, esc(r.line));
     showResult(kind, item);
-    await speak(`audio/kids/${r.id}.mp3`, r.line);
+    await speak(`audio/kids/${r.id}.mp3`, r.line, r.kid);
   }
 
   function showResult(kind, item) {
