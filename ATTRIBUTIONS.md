@@ -13,6 +13,7 @@ Every dataset, library and tool this project uses, with its licence. Kept up to 
 | PyTorch | https://github.com/pytorch/pytorch | BSD-3-Clause | Training and running the model (Sprint 2) |
 | `huggingface_hub` | https://github.com/huggingface/huggingface_hub | Apache 2.0 | Uploading checkpoints (Sprint 2) |
 | Kokoro-82M text-to-speech, voice `am_michael` | https://huggingface.co/hexgrad/Kokoro-82M | Apache 2.0 | Spoken audio for every verified fact and demo joke (`voice/make_audio.py`) |
+| ElevenLabs voices Emmaline (Nova) and Valf (Leo) | https://elevenlabs.io | ElevenLabs terms, free plan | Kid reaction clips on the demo page (`docs/audio/kids/`) |
 | espeak-ng | https://github.com/espeak-ng/espeak-ng | GPL-3.0 (used as a tool, not shipped) | Pronunciation fallback used by Kokoro |
 | FFmpeg | https://ffmpeg.org | LGPL/GPL (used as a tool, not shipped) | WAV to MP3 conversion |
 | Bricolage Grotesque and Atkinson Hyperlegible fonts | https://fonts.google.com | SIL Open Font License | Demo page type, loaded from Google Fonts |
@@ -27,3 +28,5 @@ The facts in `data/dad_facts.csv` are written in this project's own words. Each 
 
 
 Not used: Azure Speech, Weights & Biases.
+
+Characters: Dad, Nova and Leo are the project owner's own RoboDad Shorts cast, redrawn in SVG for the demo.

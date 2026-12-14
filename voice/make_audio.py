@@ -7,7 +7,7 @@ Voice: Kokoro-82M (Apache 2.0, runs on a CPU, no account or key), voice am_micha
 Needs: pip install "kokoro>=0.9.2" soundfile ; apt-get install espeak-ng ffmpeg
 
 Reads   docs/data/facts.json and docs/data/jokes.json (run voice/export_data.py first)
-Writes  docs/audio/<fact id>.mp3
+Writes  docs/audio/<fact id>.mp3 (the fact) and <fact id>_q.mp3 (Dad's question)
         docs/audio/<joke id>_setup.mp3 and docs/audio/<joke id>_punch.mp3
         (separate files so the page can pause before the punchline)
 """
@@ -56,6 +56,7 @@ def main():
         facts, jokes = facts[:args.only], jokes[:args.only]
 
     jobs = [(f["text"], AUDIO / f"{f['id']}.mp3") for f in facts]
+    jobs += [(f["question"], AUDIO / f"{f['id']}_q.mp3") for f in facts]
     for j in jokes:
         jobs.append((j["setup"], AUDIO / f"{j['id']}_setup.mp3"))
         jobs.append((j["punchline"], AUDIO / f"{j['id']}_punch.mp3"))

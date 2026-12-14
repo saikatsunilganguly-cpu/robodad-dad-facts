@@ -53,7 +53,7 @@
 
   header { padding: 2.5rem 0 1rem; }
   h1 {
-    font: 800 clamp(2.4rem, 9vw, 3.6rem)/0.95 var(--display);
+    font: 800 clamp(2rem, 8vw, 3.2rem)/1 var(--display);
     letter-spacing: -0.02em;
     margin: 0 0 .75rem;
   }
@@ -119,6 +119,37 @@
     .big, .big:active { transition: none; }
   }
 
+  .scene { margin: 0 0 1.25rem; border-radius: var(--radius-card); overflow: hidden; box-shadow: 0 2px 0 rgba(0,0,0,.2); line-height: 0; }
+  .scene svg { width: 100%; height: auto; display: block; }
+  .log { display: grid; gap: .6rem; margin-top: 1.5rem; }
+  .log:empty { display: none; }
+  .say { display: grid; grid-template-columns: 2.6rem 1fr; gap: .6rem; align-items: start; }
+  .say.kid { grid-template-columns: 1fr 2.6rem; }
+  .who {
+    width: 2.6rem; height: 2.6rem; border-radius: 50%;
+    display: grid; place-items: center;
+    font: 800 .8rem/1 var(--display); color: #1d1a0f;
+  }
+  .who.dad { background: #b9a27a; }
+  .who.nova { background: var(--yellow); }
+  .who.leo { background: #b9bec4; }
+  .say.kid .who { grid-column: 2; grid-row: 1; }
+  .bubble {
+    background: var(--paper); color: var(--ink);
+    border-radius: 4px 16px 16px 16px;
+    padding: .7rem .9rem;
+    font: 500 1.12rem/1.35 var(--display);
+  }
+  .say.kid .bubble { grid-column: 1; grid-row: 1; border-radius: 16px 4px 16px 16px; justify-self: end; background: #fff7dc; color: #2a2420; }
+  .say.kid.leo .bubble { background: #eef0f2; }
+  .bubble.answer { font-weight: 800; }
+  .dots span { display: inline-block; animation: dot 1s infinite; }
+  .dots span:nth-child(2) { animation-delay: .15s; } .dots span:nth-child(3) { animation-delay: .3s; }
+  @keyframes dot { 0%,60%,100% { transform: translateY(0) } 30% { transform: translateY(-5px) } }
+  #result:empty { display: none; }
+  #result { margin-top: 1rem; }
+  @media (prefers-reduced-motion: reduce) { .dots span { animation: none; } }
+
   section.more { padding: 2rem 0; border-top: 2px dashed rgba(255,255,255,.18); }
   h2 { font: 800 1.6rem/1.1 var(--display); margin: 0 0 .4rem; }
   .sub { margin: 0 0 1.1rem; color: var(--on-wall-muted); }
@@ -148,14 +179,16 @@
 <body>
 <div class="wrap">
   <header>
-    <h1>Robodad<br>Dad Facts</h1>
-    <p class="lede">Tap the button. You get a dad fact or a dad joke, and you won't know which until it lands. Every fact is checked against two real sources.</p>
+    <h1>Robodad Dad Facts</h1>
+    <p class="lede">Dad asks Nova and Leo a question. Sometimes the answer is a real fact, checked against two sources. Sometimes it's a dad joke. Nobody knows which until he says it.</p>
   </header>
 
   <main>
     <div class="stage">
+      <div class="scene" id="scene"></div>
       <button class="big" id="surprise" type="button">Surprise me<small>Fact or joke? Even Dad doesn't know.</small></button>
-      <article class="card" id="card" aria-live="polite" hidden></article>
+      <div class="log" id="log" aria-live="polite"></div>
+      <div id="result"></div>
     </div>
 
     <section class="more" aria-labelledby="pick-h">
@@ -174,12 +207,13 @@
   </main>
 
   <footer>
-    <p>A standalone portfolio project by Saikat Sunil Ganguly, separate from the Robodad app. Voice: Kokoro-82M (am_michael). Jokes: a hand-read selection from the shuttie/dadjokes dataset (Apache 2.0).</p>
+    <p>A portfolio project by Saikat Sunil Ganguly. Dad, Nova and Leo are from the RoboDad Shorts, redrawn for this page. Dad's voice: Kokoro-82M (am_michael). Nova and Leo: ElevenLabs. Jokes: a hand-read selection from the shuttie/dadjokes dataset (Apache 2.0).</p>
     <p><a href="https://github.com/saikatsunilganguly-cpu/robodad-dad-facts">Code, data and how it was built</a></p>
   </footer>
 </div>
 
 <script src="draw.js"></script>
+<script src="scene.js"></script>
 <script>
 (() => {
   const $ = (id) => document.getElementById(id);
@@ -193,6 +227,7 @@
   const dateText = (d) => new Date(d + "T12:00:00").toLocaleDateString("en-CA", { year: "numeric", month: "long", day: "numeric" });
 
   function stop() {
+    run++;
     clearTimeout(timer);
     audio.pause();
     audio.onended = null;
@@ -222,37 +257,95 @@
     play(`audio/${f.id}.mp3`);
   }
 
-  function showJoke(card, j) {
-    card.innerHTML = `<span class="tape">Dad joke</span>
-      <p class="text">${esc(j.setup)}</p>
-      <p class="waiting" id="wait">Wait for it…</p>
-      <p class="text punch" hidden>${esc(j.punchline)}</p>
-      <div class="row"><button class="play" type="button" hidden>Play again</button></div>`;
-    const punch = card.querySelector(".punch"), wait = card.querySelector(".waiting"), again = card.querySelector(".play");
-    const reveal = () => {
-      timer = setTimeout(() => {
-        wait.remove();
-        punch.hidden = false;
-        again.hidden = false;
-        play(`audio/${j.id}_punch.mp3`);
-      }, PAUSE_MS);
-    };
-    again.onclick = () => { stop(); play(`audio/${j.id}_setup.mp3`, () => { timer = setTimeout(() => play(`audio/${j.id}_punch.mp3`), PAUSE_MS); }, 0); };
-    play(`audio/${j.id}_setup.mp3`, reveal, 1800);
+  // ---------- The scene: Dad asks, a pause, Dad answers, the kids react ----------
+  let reactions = null, run = 0;
+  const NAMES = { dad: "Dad", nova: "Nova", leo: "Leo" };
+  const sleep = (ms) => new Promise((r) => { timer = setTimeout(r, ms); });
+  const readMs = (t) => Math.max(1400, t.split(/\s+/).length * 380);  // fallback when audio can't play
+  const pickOne = (list) => list[Math.floor(Math.random() * list.length)];
+
+  // Resolves when the clip ends, or after a readable pause if it can't play.
+  function speak(src, text) {
+    return new Promise((resolve) => {
+      audio = new Audio(src);
+      let done = false;
+      const finish = () => { if (!done) { done = true; resolve(); } };
+      audio.onended = finish;
+      const fallback = () => { timer = setTimeout(finish, readMs(text)); };
+      audio.onerror = fallback;
+      audio.play().catch(fallback);
+    });
+  }
+
+  function say(who, html, extra = "") {
+    const row = document.createElement("div");
+    const kid = who !== "dad";
+    row.className = `say ${kid ? "kid " + who : "dad"}`;
+    row.innerHTML = `<span class="who ${who}" aria-hidden="true">${NAMES[who]}</span><p class="bubble ${extra}"><span class="sr">${NAMES[who]}: </span>${html}</p>`;
+    $("log").appendChild(row);
+    return row.querySelector(".bubble");
+  }
+
+  function jokeMood() {
+    const r = Math.random();
+    return r < 0.45 ? "groan" : r < 0.75 ? "cringe" : "laugh";
+  }
+
+  async function perform(kind, item) {
+    const me = ++run;
+    const live = () => me === run;
+    const scene = RobodadScene;
+    $("log").innerHTML = "";
+    $("result").innerHTML = "";
+
+    const isFact = kind === "fact";
+    const question = isFact ? item.question : item.setup;
+    const answer = isFact ? item.text : item.punchline;
+    const qSrc = isFact ? `audio/${item.id}_q.mp3` : `audio/${item.id}_setup.mp3`;
+    const aSrc = isFact ? `audio/${item.id}.mp3` : `audio/${item.id}_punch.mp3`;
+
+    scene.set({ dad: "ask", kids: "listen" });
+    say("dad", esc(question));
+    await speak(qSrc, question); if (!live()) return;
+
+    scene.set({ dad: "think", kids: "wait" });
+    const pause = say("dad", `<span class="dots"><span>.</span><span>.</span><span>.</span></span>`);
+    await sleep(isFact ? 1500 : 1300); if (!live()) return;
+
+    scene.set({ dad: isFact ? "proud" : "cheesy", kids: "wait" });
+    pause.classList.add("answer");
+    pause.innerHTML = `<span class="sr">Dad: </span>${esc(answer)}`;
+    await speak(aSrc, answer); if (!live()) return;
+
+    const mood = isFact ? "fact" : jokeMood();
+    const r = pickOne(reactions[mood]);
+    scene.set({ dad: isFact ? "proud" : "cheesy", kids: mood === "fact" ? "amazed" : mood });
+    say(r.kid, esc(r.line));
+    showResult(kind, item);
+    await speak(`audio/kids/${r.id}.mp3`, r.line);
+  }
+
+  function showResult(kind, item) {
+    const box = $("result");
+    if (kind === "fact") {
+      const links = item.sources.map((u) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(host(u))}</a>`).join(" and ");
+      box.innerHTML = `<span class="tape fact">Dad fact (verified)</span>
+        <p class="meta" style="color:var(--on-wall-muted)">${esc(item.category_name)}. Sources: ${links}. Checked ${dateText(item.verified)}.</p>`;
+    } else {
+      box.innerHTML = `<span class="tape">Dad joke</span>`;
+    }
+    const again = document.createElement("button");
+    again.className = "chip"; again.type = "button"; again.textContent = "Play it again";
+    again.style.marginLeft = ".6rem";
+    again.onclick = () => { stop(); perform(kind, item); };
+    box.appendChild(again);
   }
 
   $("surprise").onclick = () => {
     stop();
-    const card = $("card");
     const { kind, item } = RobodadDraw.draw(facts, jokes, Math.random, lastId);
     lastId = item.id;
-    card.hidden = false;
-    card.innerHTML = `<span class="tape mystery">Mystery</span><p class="text">Robodad is thinking…</p>`;
-    card.classList.remove("drawing"); void card.offsetWidth; card.classList.add("drawing");
-    timer = setTimeout(() => {
-      card.classList.remove("drawing");
-      kind === "fact" ? showFact(card, item, "Dad fact (verified)") : showJoke(card, item);
-    }, 650);
+    perform(kind, item);
   };
 
   function buildCategories() {
@@ -300,13 +393,13 @@
   }
 
   const load = (name) => fetch(`data/${name}.json`).then((r) => { if (!r.ok) throw new Error(name); return r.json(); });
-  Promise.all([load("facts"), load("jokes")]).then(([f, j]) => {
-    facts = f; jokes = j;
+  RobodadScene.mount($("scene"));
+  Promise.all([load("facts"), load("jokes"), load("reactions")]).then(([f, j, r]) => {
+    facts = f; jokes = j; reactions = r;
     buildCategories();
   }).catch(() => {
     $("surprise").disabled = true;
-    $("card").hidden = false;
-    $("card").innerHTML = `<p class="text">The facts didn't load. Refresh the page to try again.</p>`;
+    $("log").innerHTML = `<p class="bubble">The facts didn't load. Refresh the page to try again.</p>`;
   });
   load("ask").then((a) => { ask = a; buildAsk(); })
     .catch(() => { document.querySelector(".ask").hidden = true; });

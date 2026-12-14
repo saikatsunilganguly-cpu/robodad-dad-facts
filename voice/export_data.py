@@ -30,13 +30,19 @@ CATEGORY_NAMES = {
 def main():
     with open(ROOT / "data/dad_facts.csv", encoding="utf-8") as f:
         rows = [r for r in csv.DictReader(f) if r["status"] == "verified"]
+    # The question Dad asks the kids before he gives the fact. It only sets up the
+    # fact; it never adds a claim of its own.
+    with open(ROOT / "data/fact_questions.csv", encoding="utf-8") as f:
+        questions = {r["id"]: r["question"].strip() for r in csv.DictReader(f)}
     facts = []
     for r in rows:
         assert r["source_1"] and r["source_2"], f"{r['id']} needs two sources"
+        assert r["id"] in questions, f"{r['id']} needs a question in data/fact_questions.csv"
         facts.append({
             "id": r["id"],
             "category": r["category"],
             "category_name": CATEGORY_NAMES.get(r["category"], r["category"]),
+            "question": questions[r["id"]],
             "text": r["fact"].strip(),
             "sources": [r["source_1"].strip(), r["source_2"].strip()],
             "verified": r["date_verified"],
