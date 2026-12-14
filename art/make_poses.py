@@ -1,0 +1,131 @@
+"""Make the demo's cast art with FLUX.1 Kontext [dev] (free, open weights) on a Kaggle GPU.
+
+    python art/make_poses.py --step master    # 1. one scene with Dad, Nova and Leo, from art/refs/cast.jpg
+    python art/make_poses.py --step scenes    # 2. the 8 expression scenes, each an edit of the approved master
+    python art/make_poses.py --step mouths    # 3. open-mouth twins of the speaking scenes, for lip sync
+
+Every scene is an edit of the same master image, so faces, clothes, room and light stay
+identical and only the acting changes. Outputs go to /kaggle/working/art_out/.
+
+Model: unsloth/FLUX.1-Kontext-dev, an ungated mirror of black-forest-labs/FLUX.1-Kontext-dev
+(FLUX.1 [dev] Non-Commercial License: fine for this portfolio demo, not for a paid product).
+No keys or tokens are needed.
+"""
+
+import argparse
+import os
+import time
+from pathlib import Path
+
+os.environ.setdefault("HF_HOME", "/tmp/hf")  # big download: keep it out of /kaggle/working (19.5 GB cap)
+
+import numpy as np
+import torch
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = Path(os.environ.get("ART_OUT", "/kaggle/working/art_out"))
+REPO = "unsloth/FLUX.1-Kontext-dev"
+SIZE = (1248, 832)  # a Kontext-friendly 3:2 size
+
+STYLE = ("Cinematic 3D animated film still, soft painterly textures, warm lamp key light, cool blue light "
+         "from a rainy window, shallow depth of field. Believable anatomy, natural hands with five fingers, "
+         "symmetrical faces, natural eye size.")
+KEEP = ("Keep every character's face, hairstyle, skin tone, clothing, body proportions and position exactly "
+        "the same, keep the room, camera and lighting exactly the same; change only what is described.")
+
+MASTER = (
+    "Put these three characters together in one cozy living room at night. "
+    "The dad in the tan bucket hat, red plaid flannel shirt and green vest stands on the left, waist-up, "
+    "holding his white WORLD'S OKAYEST DAD mug, turned slightly toward the couch with a warm, friendly face. "
+    "The girl with two curly hair puffs in the yellow jacket and the teenage boy with messy black hair in the "
+    "grey hoodie sit side by side on a beige couch on the right, looking at their dad, relaxed, mouths closed. "
+    "Wide shot, all three fully visible from the waist up, nobody overlapping. " + STYLE
+)
+
+# Scene name -> (edit instruction, which character talks in it, for the open-mouth twin)
+SCENES = {
+    "ask_listen":   ("The dad raises his free hand in an open, explaining gesture, eyebrows lifted, a playful look, "
+                     "about to ask the kids a question. The kids listen calmly.", "dad"),
+    "think_wait":   ("The dad strokes his chin with his free hand and looks up, thinking, lips pressed together. "
+                     "The kids lean forward a little, eyes wide, waiting for the answer.", None),
+    "proud_wait":   ("The dad smiles proudly, chin up, pleased with himself, explaining something. "
+                     "The kids lean forward, eyes wide, listening.", "dad"),
+    "cheesy_wait":  ("The dad grins a big cheesy grin, eyebrows up, delivering a punchline. "
+                     "The kids lean forward, eyes wide, listening.", "dad"),
+    "proud_amazed": ("The dad smiles proudly. Both kids look genuinely amazed and impressed: eyes wide, eyebrows up, "
+                     "mouths open in a delighted 'whoa', the girl with her hands on her cheeks.", "kids"),
+    "cheesy_groan": ("The dad grins and winks. The girl rolls her eyes and groans with a flat unimpressed mouth; "
+                     "the boy face-palms, his hand over his forehead.", "kids"),
+    "cheesy_cringe": ("The dad grins and winks. Both kids cringe: shoulders up, wincing, teeth clenched in an "
+                      "awkward grimace, leaning back slightly.", "kids"),
+    "cheesy_laugh": ("The dad grins and winks. Both kids burst out laughing for real: eyes squeezed shut, "
+                     "big open-mouthed laughs, the boy holding his stomach.", "kids"),
+}
+
+MOUTH = {
+    "dad": "Open only the dad's mouth a little, mid-word, as if he is talking. Change nothing else at all.",
+    "kids": "Open only the two kids' mouths a little more, mid-word, as if they are talking. Change nothing else at all.",
+}
+
+
+def load_pipe():
+    from diffusers import FluxKontextPipeline
+    from diffusers.quantizers import PipelineQuantizationConfig
+
+    # T4s have no native bfloat16; float16 is fast but can overflow, so try it and fall back.
+    dtype = torch.bfloat16 if os.environ.get("ART_DTYPE") == "bf16" else torch.float16
+    q = PipelineQuantizationConfig(
+        quant_backend="bitsandbytes_4bit",
+        quant_kwargs={"load_in_4bit": True, "bnb_4bit_quant_type": "nf4", "bnb_4bit_compute_dtype": dtype},
+        components_to_quantize=["transformer", "text_encoder_2"],
+    )
+    t = time.time()
+    pipe = FluxKontextPipeline.from_pretrained(REPO, quantization_config=q, torch_dtype=dtype)
+    pipe.enable_model_cpu_offload()
+    print(f"Model loaded in {time.time() - t:.0f}s, dtype {dtype}")
+    return pipe
+
+
+def edit(pipe, image, prompt, name, seed=7, steps=24):
+    t = time.time()
+    out = pipe(image=image, prompt=prompt, guidance_scale=2.5, num_inference_steps=steps,
+               width=SIZE[0], height=SIZE[1], generator=torch.Generator("cpu").manual_seed(seed)).images[0]
+    arr = np.asarray(out).astype(np.float32)
+    if not np.isfinite(arr).all() or arr.mean() < 3:
+        raise SystemExit(f"{name}: the image came out black (float16 overflow). Re-run with ART_DTYPE=bf16.")
+    OUT.mkdir(parents=True, exist_ok=True)
+    out.save(OUT / f"{name}.png")
+    print(f"{name}.png  ({time.time() - t:.0f}s)")
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--step", choices=["master", "scenes", "mouths"], required=True)
+    ap.add_argument("--only", help="comma-separated scene names, to redo just some")
+    ap.add_argument("--seed", type=int, default=7)
+    args = ap.parse_args()
+    pipe = load_pipe()
+
+    if args.step == "master":
+        ref = Image.open(ROOT / "art/refs/cast.jpg").convert("RGB")
+        for i, seed in enumerate([args.seed, args.seed + 1]):  # two takes to choose from
+            edit(pipe, ref, MASTER, f"master_{i + 1}", seed=seed)
+        print("Look at master_1.png and master_2.png; copy the better one to art_out/master.png.")
+        return
+
+    master = Image.open(OUT / "master.png").convert("RGB")
+    names = args.only.split(",") if args.only else list(SCENES)
+    if args.step == "scenes":
+        for n in names:
+            edit(pipe, master, SCENES[n][0] + " " + KEEP, n, seed=args.seed)
+    else:
+        for n in names:
+            who = SCENES[n][1]
+            if who:
+                edit(pipe, Image.open(OUT / f"{n}.png").convert("RGB"), MOUTH[who], f"{n}_open", seed=args.seed)
+
+
+if __name__ == "__main__":
+    main()
