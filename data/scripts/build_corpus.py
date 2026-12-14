@@ -62,6 +62,10 @@ def dad_documents(facts, jokes, rng, variants):
 def mix_corpus(stories, dad_docs, dad_share, rng):
     """Repeat or trim the dad material so it is about dad_share of all characters."""
     story_chars = sum(len(s) for s in stories)
+    if not stories:  # --no-stories: one pass of the dad material
+        docs = list(dad_docs)
+        rng.shuffle(docs)
+        return docs, 1.0
     target = story_chars * dad_share / (1 - dad_share)
     pool, chars = [], 0
     while chars < target and dad_docs:
@@ -112,6 +116,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--stories", type=int, default=100_000)
     ap.add_argument("--stories-file")
+    ap.add_argument("--no-stories", action="store_true",
+                    help="skip TinyStories: dad material and instructions only (offline preview)")
     ap.add_argument("--jokes", default=str(DATA / "jokes_clean.csv"))
     ap.add_argument("--dad-share", type=float, default=0.40)
     ap.add_argument("--variants", type=int, default=20, help="wrappings per fact")
@@ -131,7 +137,7 @@ def main():
     if not jokes:
         print(f"Warning: no jokes found at {args.jokes}; run clean_jokes.py first.")
 
-    stories = load_stories(args.stories, args.stories_file)
+    stories = [] if args.no_stories else load_stories(args.stories, args.stories_file)
     docs, share = mix_corpus(stories, dad_documents(facts, jokes, rng, args.variants),
                              args.dad_share, rng)
     OUT.mkdir(exist_ok=True)
