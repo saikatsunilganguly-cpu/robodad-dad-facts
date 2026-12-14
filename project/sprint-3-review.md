@@ -52,13 +52,17 @@ else:
 
 ## Definition of done
 
-- [ ] Audio generated for every verified fact and demo joke in at least one voice (31 + 430 × 2 = 891 files)
-- [ ] Demo live at a public URL and tested on a phone
+- [x] Audio generated for every verified fact and demo joke in at least one voice (891 files, 18 MB, all present, lengths match their text)
+- [ ] Demo live at a public URL (live 14 Dec: https://saikatsunilganguly-cpu.github.io/robodad-dad-facts/, data and audio load) and tested on a phone (Sai)
 - [x] Surprise me draws at random, and a 1,000-draw simulation lands between 45 and 55 percent facts (49.3%)
-- [ ] No keys or tokens in the repo (Claude searches the history before closing)
+- [x] No keys or tokens in the repo (whole git history searched 14 Dec: none)
 - [ ] Sprint 3 retrospective written
 
 ## To decide before launch
 
 - F009 (hang up a phone) still cites Wikipedia as its second source. Allowed by our rule, but a primary source reads stronger on LinkedIn. Claude can look for a replacement in Sprint 4.
 - Spot-listen to ten audio files for odd pronunciations (for example "Theseus", "musculus"). Claude can respell a word for the voice only, while the page text stays the same.
+
+## Notes from the run
+
+- Kaggle now runs Python 3.13 and Kokoro supports up to 3.12, so the notebook gives Kokoro its own Python 3.12 environment (uv). See cell 13 in `model/robodad_train.ipynb` once copied in Sprint 4.
