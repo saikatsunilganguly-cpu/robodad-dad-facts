@@ -1,3 +1,8 @@
-# Sprint 1 (data). Pin exact versions once you've run these on Kaggle: pip freeze | grep -iE "datasets|profanity"
+# Pin exact versions after the first Kaggle run: pip freeze | grep -iE "datasets|profanity|tokenizers|torch|huggingface"
 datasets>=2.19
 better-profanity>=0.7
+tokenizers>=0.19
+torch>=2.1
+numpy>=1.24
+huggingface_hub>=0.23
+# nanoGPT is cloned, not installed: https://github.com/karpathy/nanoGPT at commit 3adf61e

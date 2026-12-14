@@ -10,10 +10,12 @@ Every dataset, library and tool this project uses, with its licence. Kept up to 
 | better-profanity | https://github.com/snguyenthanh/better_profanity | MIT | Second-pass profanity filter for jokes |
 | nanoGPT | https://github.com/karpathy/nanoGPT | MIT | Model and training code (Sprint 2) |
 | Hugging Face `tokenizers` | https://github.com/huggingface/tokenizers | Apache 2.0 | Byte-level BPE tokenizer (Sprint 2) |
+| PyTorch | https://github.com/pytorch/pytorch | BSD-3-Clause | Training and running the model (Sprint 2) |
+| `huggingface_hub` | https://github.com/huggingface/huggingface_hub | Apache 2.0 | Uploading checkpoints (Sprint 2) |
 
 **Licences to re-check before each release.** Dataset and tool licences can change. Confirm each licence above on its project page before v0.1 and tick it here:
 
-- [ ] shuttie/dadjokes · [ ] TinyStories · [ ] datasets · [ ] better-profanity · [ ] nanoGPT · [ ] tokenizers
+- [ ] shuttie/dadjokes · [ ] TinyStories · [ ] datasets · [ ] better-profanity · [ ] nanoGPT · [ ] tokenizers · [ ] PyTorch · [ ] huggingface_hub
 
 ## Dad Facts
 
