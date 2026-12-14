@@ -46,7 +46,7 @@ F001, F002, F003, F004, F005, F006, F009, F011, F014, F015, F017, F019, F020, F0
 - [x] Sprint 1 retrospective written
 - [ ] Cleaned 5,000-joke training pool (moved to Sprint 2, needs Kaggle)
 - [ ] `corpus.txt` with TinyStories (moved to Sprint 2, needs Kaggle)
-- [ ] Human spot-check of 20 facts (before launch)
+- [x] Human spot-check of 20 facts (done by Sai, 14 Dec 2026: no errors)
 
 ## Decisions made this sprint
 
