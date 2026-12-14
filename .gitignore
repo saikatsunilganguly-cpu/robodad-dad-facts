@@ -1,0 +1,26 @@
+# Secrets: never commit these
+.env
+*.key
+secrets*
+kaggle.json
+
+# Generated data (rebuild with the scripts; TinyStories is share-alike)
+data/build/
+data/jokes_clean.csv
+data/jokes_review_sample.csv
+data/jokes_demo_candidates.csv
+
+# Model outputs live on Hugging Face, not in Git
+*.pt
+*.bin
+*.safetensors
+out/
+wandb/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.ipynb_checkpoints/
+.idea/
