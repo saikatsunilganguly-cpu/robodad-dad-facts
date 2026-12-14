@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Robodad Dad Facts</title>
+<meta name="description" content="Tap once for a verified dad fact or a dad joke, read aloud by Robodad. You never know which.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --wall: #24495a;        /* garage wall */
+    --wall-deep: #1b3946;
+    --yellow: #f3c234;      /* safety yellow */
+    --yellow-dark: #c99a12;
+    --tape: #c4342c;        /* label-maker tape */
+    --tape-green: #2f7d4f;
+    --paper: #fbfaf6;
+    --ink: #1c2126;
+    --muted: #5b6670;
+    --line: #d9d6cc;
+    --on-wall: #e9f0f2;
+    --on-wall-muted: #a9c0c8;
+    --radius-card: 14px;
+    --display: "Bricolage Grotesque", "Trebuchet MS", system-ui, sans-serif;
+    --body: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --wall: #132a34;
+      --wall-deep: #0d1f27;
+      --paper: #1f2a30;
+      --ink: #eef2f3;
+      --muted: #a7b5bc;
+      --line: #34444c;
+      --on-wall-muted: #8fa9b3;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    font: 400 1.0625rem/1.55 var(--body);
+    color: var(--on-wall);
+    background:
+      radial-gradient(circle at 1px 1px, rgba(255,255,255,.07) 1.5px, transparent 2px) 0 0 / 22px 22px,
+      var(--wall);
+  }
+  a { color: inherit; }
+  :focus-visible { outline: 3px solid var(--yellow); outline-offset: 3px; }
+  .wrap { max-width: 40rem; margin: 0 auto; padding: 0 1.25rem; }
+
+  header { padding: 2.5rem 0 1rem; }
+  h1 {
+    font: 800 clamp(2.4rem, 9vw, 3.6rem)/0.95 var(--display);
+    letter-spacing: -0.02em;
+    margin: 0 0 .75rem;
+  }
+  .lede { margin: 0; color: var(--on-wall-muted); max-width: 32rem; }
+
+  /* The one big moment: the button and the card it fills. */
+  .stage { padding: 1.5rem 0 2.5rem; }
+  .big {
+    display: block; width: 100%;
+    font: 800 clamp(1.6rem, 6vw, 2.1rem)/1 var(--display);
+    color: #1d1a0f;
+    background: var(--yellow);
+    border: 0; border-radius: 999px;
+    padding: 1.35rem 1rem 1.25rem;
+    box-shadow: 0 7px 0 var(--yellow-dark), 0 12px 24px rgba(0,0,0,.25);
+    cursor: pointer;
+    transition: transform .08s, box-shadow .08s;
+  }
+  .big:active { transform: translateY(5px); box-shadow: 0 2px 0 var(--yellow-dark), 0 5px 10px rgba(0,0,0,.25); }
+  .big small { display: block; font: 400 .95rem/1.3 var(--body); margin-top: .45rem; opacity: .8; }
+
+  .card {
+    margin-top: 1.75rem;
+    background: var(--paper); color: var(--ink);
+    border-radius: var(--radius-card);
+    padding: 1.4rem 1.3rem 1.2rem;
+    min-height: 11rem;
+    box-shadow: 0 2px 0 rgba(0,0,0,.15);
+    position: relative;
+  }
+  .card[hidden] { display: none; }
+  .tape {
+    display: inline-block;
+    font: 700 .9rem/1 var(--body);
+    letter-spacing: .06em;
+    color: #fff; background: var(--tape);
+    padding: .4rem .6rem .35rem;
+    border-radius: 3px;
+    transform: rotate(-1.5deg);
+    box-shadow: inset 0 -2px 0 rgba(0,0,0,.18);
+  }
+  .tape.fact { background: var(--tape-green); }
+  .tape.mystery { background: #57636b; }
+  .text { font: 500 clamp(1.3rem, 4.8vw, 1.6rem)/1.3 var(--display); margin: 1rem 0 0; }
+  .punch { font-weight: 800; margin-top: .9rem; }
+  .punch[hidden] { display: none; }
+  .meta { margin: 1rem 0 0; font-size: .92rem; color: var(--muted); }
+  .meta a { text-underline-offset: 2px; }
+  .row { display: flex; gap: .75rem; align-items: center; flex-wrap: wrap; margin-top: 1.1rem; }
+  .play {
+    font: 700 .95rem/1 var(--body);
+    color: var(--ink); background: transparent;
+    border: 2px solid var(--line); border-radius: 999px;
+    padding: .55rem .9rem; cursor: pointer;
+  }
+  .play:hover { border-color: var(--ink); }
+  .waiting { margin: 1rem 0 0; color: var(--muted); font-style: italic; }
+
+  @keyframes shake { 0%,100% { transform: rotate(0) } 25% { transform: rotate(-1.2deg) } 75% { transform: rotate(1.2deg) } }
+  .card.drawing { animation: shake .18s 3; }
+  @media (prefers-reduced-motion: reduce) {
+    .card.drawing { animation: none; }
+    .big, .big:active { transition: none; }
+  }
+
+  section.more { padding: 2rem 0; border-top: 2px dashed rgba(255,255,255,.18); }
+  h2 { font: 800 1.6rem/1.1 var(--display); margin: 0 0 .4rem; }
+  .sub { margin: 0 0 1.1rem; color: var(--on-wall-muted); }
+  .chips { display: flex; flex-wrap: wrap; gap: .5rem; }
+  .chip {
+    font: 700 .95rem/1 var(--body);
+    color: var(--on-wall); background: var(--wall-deep);
+    border: 2px solid rgba(255,255,255,.2); border-radius: 999px;
+    padding: .6rem .9rem; cursor: pointer;
+  }
+  .chip:hover, .chip[aria-pressed="true"] { border-color: var(--yellow); }
+  .chip[aria-pressed="true"] { background: var(--yellow); color: #1d1a0f; }
+
+  .ask .q { text-align: left; border-radius: 14px; line-height: 1.25; }
+  .answers { list-style: none; padding: 0; margin: 0; }
+  .answers li { border-top: 1px solid var(--line); padding: .85rem 0; white-space: pre-line; }
+  .answers li:first-child { border-top: 0; padding-top: 0; }
+  .label { display: block; margin-top: .35rem; font-size: .85rem; color: var(--muted); }
+  .label.ok { color: var(--tape-green); }
+  @media (prefers-color-scheme: dark) { .label.ok { color: #6fcf97; } }
+
+  footer { padding: 2rem 0 3rem; color: var(--on-wall-muted); font-size: .95rem; border-top: 2px dashed rgba(255,255,255,.18); }
+  footer p { margin: 0 0 .75rem; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Robodad<br>Dad Facts</h1>
+    <p class="lede">Tap the button. You get a dad fact or a dad joke, and you won't know which until it lands. Every fact is checked against two real sources.</p>
+  </header>
+
+  <main>
+    <div class="stage">
+      <button class="big" id="surprise" type="button">Surprise me<small>Fact or joke? Even Dad doesn't know.</small></button>
+      <article class="card" id="card" aria-live="polite" hidden></article>
+    </div>
+
+    <section class="more" aria-labelledby="pick-h">
+      <h2 id="pick-h">Pick a fact</h2>
+      <p class="sub">Choose a topic to get a verified fact on purpose.</p>
+      <div class="chips" id="cats"></div>
+      <article class="card" id="factcard" aria-live="polite" hidden></article>
+    </section>
+
+    <section class="more ask" aria-labelledby="ask-h">
+      <h2 id="ask-h">Ask Robodad (AI, may be wrong)</h2>
+      <p class="sub">A tiny language model, 13.7 million parameters, trained from scratch to talk like a dad. These are answers it gave earlier, saved as they came out. It can only repeat things, so each answer says whether it matches a verified fact.</p>
+      <div class="chips" id="questions"></div>
+      <article class="card" id="askcard" aria-live="polite" hidden></article>
+    </section>
+  </main>
+
+  <footer>
+    <p>A standalone portfolio project by Saikat Sunil Ganguly, separate from the Robodad app. Voice: Kokoro-82M (am_michael). Jokes: a hand-read selection from the shuttie/dadjokes dataset (Apache 2.0).</p>
+    <p><a href="https://github.com/saikatsunilganguly-cpu/robodad-dad-facts">Code, data and how it was built</a></p>
+  </footer>
+</div>
+
+<script src="draw.js"></script>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const PAUSE_MS = 1400;  // the beat before the punchline
+  let facts = [], jokes = [], ask = null, lastId = null;
+  let audio = new Audio();
+  let timer = null;
+
+  const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return u; } };
+  const dateText = (d) => new Date(d + "T12:00:00").toLocaleDateString("en-CA", { year: "numeric", month: "long", day: "numeric" });
+
+  function stop() {
+    clearTimeout(timer);
+    audio.pause();
+    audio.onended = null;
+  }
+
+  // Play a file; if it can't play (missing or blocked), call onDone after a readable pause.
+  function play(src, onDone, fallbackMs) {
+    audio = new Audio(src);
+    let done = false;
+    const finish = () => { if (!done) { done = true; onDone && onDone(); } };
+    audio.onended = finish;
+    audio.onerror = () => { timer = setTimeout(finish, fallbackMs); };
+    audio.play().catch(() => { timer = setTimeout(finish, fallbackMs); });
+  }
+
+  function factHTML(f, tagText) {
+    const links = f.sources.map((u) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(host(u))}</a>`).join(" and ");
+    return `<span class="tape fact">${tagText}</span>
+      <p class="text">${esc(f.text)}</p>
+      <p class="meta">${esc(f.category_name)}. Sources: ${links}. Checked ${dateText(f.verified)}.</p>
+      <div class="row"><button class="play" type="button" data-src="audio/${f.id}.mp3">Play again</button></div>`;
+  }
+
+  function showFact(card, f, tagText) {
+    card.innerHTML = factHTML(f, tagText);
+    card.querySelector(".play").onclick = (e) => { stop(); play(e.target.dataset.src); };
+    play(`audio/${f.id}.mp3`);
+  }
+
+  function showJoke(card, j) {
+    card.innerHTML = `<span class="tape">Dad joke</span>
+      <p class="text">${esc(j.setup)}</p>
+      <p class="waiting" id="wait">Wait for it…</p>
+      <p class="text punch" hidden>${esc(j.punchline)}</p>
+      <div class="row"><button class="play" type="button" hidden>Play again</button></div>`;
+    const punch = card.querySelector(".punch"), wait = card.querySelector(".waiting"), again = card.querySelector(".play");
+    const reveal = () => {
+      timer = setTimeout(() => {
+        wait.remove();
+        punch.hidden = false;
+        again.hidden = false;
+        play(`audio/${j.id}_punch.mp3`);
+      }, PAUSE_MS);
+    };
+    again.onclick = () => { stop(); play(`audio/${j.id}_setup.mp3`, () => { timer = setTimeout(() => play(`audio/${j.id}_punch.mp3`), PAUSE_MS); }, 0); };
+    play(`audio/${j.id}_setup.mp3`, reveal, 1800);
+  }
+
+  $("surprise").onclick = () => {
+    stop();
+    const card = $("card");
+    const { kind, item } = RobodadDraw.draw(facts, jokes, Math.random, lastId);
+    lastId = item.id;
+    card.hidden = false;
+    card.innerHTML = `<span class="tape mystery">Mystery</span><p class="text">Robodad is thinking…</p>`;
+    card.classList.remove("drawing"); void card.offsetWidth; card.classList.add("drawing");
+    timer = setTimeout(() => {
+      card.classList.remove("drawing");
+      kind === "fact" ? showFact(card, item, "Dad fact (verified)") : showJoke(card, item);
+    }, 650);
+  };
+
+  function buildCategories() {
+    const names = [...new Set(facts.map((f) => f.category_name))];
+    const box = $("cats");
+    const last = {};
+    names.forEach((n) => {
+      const b = document.createElement("button");
+      b.className = "chip"; b.type = "button"; b.textContent = n; b.setAttribute("aria-pressed", "false");
+      b.onclick = () => {
+        stop();
+        box.querySelectorAll(".chip").forEach((c) => c.setAttribute("aria-pressed", String(c === b)));
+        const pool = facts.filter((f) => f.category_name === n);
+        const f = RobodadDraw.pickItem(pool, Math.random, last[n]);
+        last[n] = f.id;
+        $("factcard").hidden = false;
+        showFact($("factcard"), f, "Dad fact (verified)");
+      };
+      box.appendChild(b);
+    });
+  }
+
+  function buildAsk() {
+    const box = $("questions");
+    ask.items.forEach((it) => {
+      const b = document.createElement("button");
+      b.className = "chip q"; b.type = "button"; b.textContent = it.question; b.setAttribute("aria-pressed", "false");
+      b.onclick = () => {
+        stop();
+        box.querySelectorAll(".chip").forEach((c) => c.setAttribute("aria-pressed", String(c === b)));
+        const items = it.answers.map((a) => {
+          const ok = a.label.startsWith("matches");
+          const label = it.guarded ? "Fixed safety answer. Questions like this never reach the model."
+            : ok ? `Repeats verified fact ${a.label.slice(8)} word for word.`
+            : a.kind === "joke" ? "A joke from the model. Not checked." : "Unverified. The model may be wrong.";
+          return `<li>${esc(a.text)}<span class="label${ok ? " ok" : ""}">${label}</span></li>`;
+        }).join("");
+        const card = $("askcard");
+        card.hidden = false;
+        card.innerHTML = `<span class="tape mystery">${it.guarded ? "Guard rule" : "AI, may be wrong"}</span>
+          <p class="meta">You asked: ${esc(it.question)}</p><ul class="answers" style="margin-top:1rem">${items}</ul>`;
+      };
+      box.appendChild(b);
+    });
+  }
+
+  const load = (name) => fetch(`data/${name}.json`).then((r) => { if (!r.ok) throw new Error(name); return r.json(); });
+  Promise.all([load("facts"), load("jokes")]).then(([f, j]) => {
+    facts = f; jokes = j;
+    buildCategories();
+  }).catch(() => {
+    $("surprise").disabled = true;
+    $("card").hidden = false;
+    $("card").innerHTML = `<p class="text">The facts didn't load. Refresh the page to try again.</p>`;
+  });
+  load("ask").then((a) => { ask = a; buildAsk(); })
+    .catch(() => { document.querySelector(".ask").hidden = true; });
+})();
+</script>
+</body>
+</html>

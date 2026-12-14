@@ -12,13 +12,18 @@ Every dataset, library and tool this project uses, with its licence. Kept up to 
 | Hugging Face `tokenizers` | https://github.com/huggingface/tokenizers | Apache 2.0 | Byte-level BPE tokenizer (Sprint 2) |
 | PyTorch | https://github.com/pytorch/pytorch | BSD-3-Clause | Training and running the model (Sprint 2) |
 | `huggingface_hub` | https://github.com/huggingface/huggingface_hub | Apache 2.0 | Uploading checkpoints (Sprint 2) |
+| Kokoro-82M text-to-speech, voice `am_michael` | https://huggingface.co/hexgrad/Kokoro-82M | Apache 2.0 | Spoken audio for every verified fact and demo joke (`voice/make_audio.py`) |
+| espeak-ng | https://github.com/espeak-ng/espeak-ng | GPL-3.0 (used as a tool, not shipped) | Pronunciation fallback used by Kokoro |
+| FFmpeg | https://ffmpeg.org | LGPL/GPL (used as a tool, not shipped) | WAV to MP3 conversion |
+| Bricolage Grotesque and Atkinson Hyperlegible fonts | https://fonts.google.com | SIL Open Font License | Demo page type, loaded from Google Fonts |
 
 **Licences to re-check before each release.** Dataset and tool licences can change. Confirm each licence above on its project page before v0.1 and tick it here:
 
-- [ ] shuttie/dadjokes · [ ] TinyStories · [ ] datasets · [ ] better-profanity · [ ] nanoGPT · [ ] tokenizers · [ ] PyTorch · [ ] huggingface_hub
+- [ ] shuttie/dadjokes · [ ] TinyStories · [ ] datasets · [ ] better-profanity · [ ] nanoGPT · [ ] tokenizers · [ ] PyTorch · [ ] huggingface_hub · [ ] Kokoro-82M · [ ] fonts
 
 ## Dad Facts
 
 The facts in `data/dad_facts.csv` are written in this project's own words. Each row links its two sources. Those sources belong to their publishers; the links are there so anyone can check the fact.
 
-To be added when used: Kokoro-82M or Azure Speech (Sprint 3), Weights & Biases (optional).
+
+Not used: Azure Speech, Weights & Biases.
