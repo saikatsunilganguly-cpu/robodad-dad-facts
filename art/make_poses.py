@@ -7,7 +7,8 @@
 Every scene is an edit of the same master image, so faces, clothes, room and light stay
 identical and only the acting changes. Outputs go to /kaggle/working/art_out/.
 
-Model: unsloth/FLUX.1-Kontext-dev, an ungated mirror of black-forest-labs/FLUX.1-Kontext-dev
+Model: FLUX.1 Kontext [dev]: transformer from QuantStack/FLUX.1-Kontext-dev-GGUF (Q5_K_M),
+the rest from unsloth/FLUX.1-Kontext-dev, an ungated mirror of black-forest-labs/FLUX.1-Kontext-dev
 (FLUX.1 [dev] Non-Commercial License: fine for this portfolio demo, not for a paid product).
 No keys or tokens are needed.
 """
@@ -70,20 +71,26 @@ MOUTH = {
 
 
 def load_pipe():
-    from diffusers import FluxKontextPipeline
-    from diffusers.quantizers import PipelineQuantizationConfig
+    """Load Kontext with a pre-quantized (GGUF Q5_K_M) transformer: it fits Kaggle's RAM and a T4.
 
-    # T4s have no native bfloat16; float16 is fast but can overflow, so try it and fall back.
+    Quantizing the full 24 GB transformer on the fly ran the notebook out of memory, so the
+    transformer comes ready-quantized from QuantStack/FLUX.1-Kontext-dev-GGUF (same licence).
+    """
+    from diffusers import FluxKontextPipeline, FluxTransformer2DModel, GGUFQuantizationConfig
+    from huggingface_hub import hf_hub_download, list_repo_files
+
+    # T4s have no native bfloat16; float16 is faster but can overflow, so try it and fall back.
     dtype = torch.bfloat16 if os.environ.get("ART_DTYPE") == "bf16" else torch.float16
-    q = PipelineQuantizationConfig(
-        quant_backend="bitsandbytes_4bit",
-        quant_kwargs={"load_in_4bit": True, "bnb_4bit_quant_type": "nf4", "bnb_4bit_compute_dtype": dtype},
-        components_to_quantize=["transformer", "text_encoder_2"],
-    )
     t = time.time()
-    pipe = FluxKontextPipeline.from_pretrained(REPO, quantization_config=q, torch_dtype=dtype)
+    gguf_repo = "QuantStack/FLUX.1-Kontext-dev-GGUF"
+    name = next(f for f in list_repo_files(gguf_repo) if f.endswith(".gguf") and "Q5_K_M" in f)
+    path = hf_hub_download(gguf_repo, name)
+    transformer = FluxTransformer2DModel.from_single_file(
+        path, quantization_config=GGUFQuantizationConfig(compute_dtype=dtype),
+        config=REPO, subfolder="transformer", torch_dtype=dtype)
+    pipe = FluxKontextPipeline.from_pretrained(REPO, transformer=transformer, torch_dtype=dtype)
     pipe.enable_model_cpu_offload()
-    print(f"Model loaded in {time.time() - t:.0f}s, dtype {dtype}")
+    print(f"Model loaded in {time.time() - t:.0f}s ({name}, {dtype})")
     return pipe
 
 
