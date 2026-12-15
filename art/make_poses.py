@@ -4,6 +4,7 @@
     python art/make_poses.py --step scenes    # 2. the 8 expression scenes, each an edit of the approved master
     python art/make_poses.py --step mouths    # 3. open-mouth twins of the speaking scenes, for lip sync
     python art/make_poses.py --step all       # 2 and 3 in one run; skips images already made
+    python art/make_poses.py --step refine    # fix the master (kids child-sized, table clutter); ART_MASTER=path
 
 Every scene is an edit of the same master image, so faces, clothes, room and light stay
 identical and only the acting changes. Outputs go to /kaggle/working/art_out/.
@@ -66,6 +67,13 @@ SCENES = {
                      "big open-mouthed laughs, the boy holding his stomach.", "kids"),
 }
 
+# Fix the master's scale and clutter without changing who anyone is.
+REFINE = ("Make the two kids smaller so they are correctly child-sized next to their adult father: the girl looks "
+          "about 9 years old and the boy about 13, both sitting a little further back on the couch, their heads "
+          "clearly smaller than the dad's head. Remove the glass lab flask from the coffee table, leaving only the "
+          "red mug. The dad's white mug reads WORLD'S OKAYEST DAD in clean letters. " + KEEP.replace(
+          "body proportions and position exactly the same, ", ""))
+
 MOUTH = {
     "dad": "Open only the dad's mouth a little, mid-word, as if he is talking. Change nothing else at all.",
     "kids": "Open only the two kids' mouths a little more, mid-word, as if they are talking. Change nothing else at all.",
@@ -114,7 +122,7 @@ def edit(pipe, image, prompt, name, seed=7, steps=24):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--step", choices=["master", "scenes", "mouths", "all"], required=True)
+    ap.add_argument("--step", choices=["master", "refine", "scenes", "mouths", "all"], required=True)
     ap.add_argument("--steps", type=int, default=18, help="denoising steps for scenes (mouth edits use 12)")
     ap.add_argument("--only", help="comma-separated scene names, to redo just some")
     ap.add_argument("--seed", type=int, default=7)
@@ -126,6 +134,13 @@ def main():
         for i, seed in enumerate([args.seed, args.seed + 1]):  # two takes to choose from
             edit(pipe, ref, MASTER, f"master_{i + 1}", seed=seed)
         print("Look at master_1.png and master_2.png; copy the better one to art_out/master.png.")
+        return
+
+    if args.step == "refine":
+        src = Image.open(Path(os.environ.get("ART_MASTER", OUT / "master.png"))).convert("RGB")
+        for i, seed in enumerate([args.seed, args.seed + 1]):
+            edit(pipe, src, REFINE, f"refine_{i + 1}", seed=seed, steps=24)
+        print("Look at refine_1.png and refine_2.png; the better one becomes the new master.")
         return
 
     master = Image.open(OUT / "master.png").convert("RGB")
