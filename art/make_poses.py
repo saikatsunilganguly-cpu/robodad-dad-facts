@@ -80,6 +80,14 @@ MOUTH = {
 }
 
 
+SHRINK = ("Make both children smaller and younger, like real kids next to an adult. "
+          "The girl is about 7 years old: a small round head, clearly much smaller than the father's head, "
+          "narrow shoulders, short body sitting low on the sofa, her hair buns smaller. "
+          "The boy is about 10 years old: a smaller head and narrower shoulders than now, also sitting lower. "
+          "Keep the father exactly the same size and pose. Keep the room, sofa, window, lamp, mugs, lighting, "
+          "clothes, faces and the 3D animated film style exactly the same.")
+
+
 def load_pipe():
     """Load Kontext with a pre-quantized (GGUF Q5_K_M) transformer: it fits Kaggle's RAM and a T4.
 
@@ -122,7 +130,7 @@ def edit(pipe, image, prompt, name, seed=7, steps=24):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--step", choices=["master", "refine", "scenes", "mouths", "all"], required=True)
+    ap.add_argument("--step", choices=["master", "refine", "shrink", "scenes", "mouths", "all"], required=True)
     ap.add_argument("--steps", type=int, default=18, help="denoising steps for scenes (mouth edits use 12)")
     ap.add_argument("--only", help="comma-separated scene names, to redo just some")
     ap.add_argument("--seed", type=int, default=7)
@@ -142,6 +150,11 @@ def main():
         for i, seed in enumerate([args.seed, args.seed + 1][:args.takes]):
             edit(pipe, src, REFINE, f"refine_{i + 1}", seed=seed, steps=24)
         print("Look at refine_1.png and refine_2.png; the better one becomes the new master.")
+        return
+
+    if args.step == "shrink":  # second pass: both kids smaller and younger, everything else unchanged
+        src = Image.open(Path(os.environ.get("ART_MASTER", ROOT / "art/refs/master_refined.png"))).convert("RGB")
+        edit(pipe, src, SHRINK, f"shrink_s{args.seed}", seed=args.seed, steps=24)
         return
 
     master = Image.open(OUT / "master.png").convert("RGB")
