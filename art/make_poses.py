@@ -3,6 +3,7 @@
     python art/make_poses.py --step master    # 1. one scene with Dad, Nova and Leo, from art/refs/cast.jpg
     python art/make_poses.py --step scenes    # 2. the 8 expression scenes, each an edit of the approved master
     python art/make_poses.py --step mouths    # 3. open-mouth twins of the speaking scenes, for lip sync
+    python art/make_poses.py --step all       # 2 and 3 in one run; skips images already made
 
 Every scene is an edit of the same master image, so faces, clothes, room and light stay
 identical and only the acting changes. Outputs go to /kaggle/working/art_out/.
@@ -113,7 +114,8 @@ def edit(pipe, image, prompt, name, seed=7, steps=24):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--step", choices=["master", "scenes", "mouths"], required=True)
+    ap.add_argument("--step", choices=["master", "scenes", "mouths", "all"], required=True)
+    ap.add_argument("--steps", type=int, default=18, help="denoising steps for scenes (mouth edits use 12)")
     ap.add_argument("--only", help="comma-separated scene names, to redo just some")
     ap.add_argument("--seed", type=int, default=7)
     args = ap.parse_args()
@@ -128,14 +130,17 @@ def main():
 
     master = Image.open(OUT / "master.png").convert("RGB")
     names = args.only.split(",") if args.only else list(SCENES)
-    if args.step == "scenes":
+    if args.step in ("scenes", "all"):
         for n in names:
-            edit(pipe, master, SCENES[n][0] + " " + KEEP, n, seed=args.seed)
-    else:
+            if (OUT / f"{n}.png").exists() and not args.only:
+                continue  # resume after an interruption
+            edit(pipe, master, SCENES[n][0] + " " + KEEP, n, seed=args.seed, steps=args.steps)
+    if args.step in ("mouths", "all"):
         for n in names:
             who = SCENES[n][1]
-            if who:
-                edit(pipe, Image.open(OUT / f"{n}.png").convert("RGB"), MOUTH[who], f"{n}_open", seed=args.seed)
+            if who and not ((OUT / f"{n}_open.png").exists() and not args.only):
+                edit(pipe, Image.open(OUT / f"{n}.png").convert("RGB"), MOUTH[who], f"{n}_open",
+                     seed=args.seed, steps=12)
 
 
 if __name__ == "__main__":
