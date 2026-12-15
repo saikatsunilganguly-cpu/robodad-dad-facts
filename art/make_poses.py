@@ -126,6 +126,7 @@ def main():
     ap.add_argument("--steps", type=int, default=18, help="denoising steps for scenes (mouth edits use 12)")
     ap.add_argument("--only", help="comma-separated scene names, to redo just some")
     ap.add_argument("--seed", type=int, default=7)
+    ap.add_argument("--takes", type=int, default=2, help="how many versions master/refine make (1 saves memory and time)")
     args = ap.parse_args()
     pipe = load_pipe()
 
@@ -138,7 +139,7 @@ def main():
 
     if args.step == "refine":
         src = Image.open(Path(os.environ.get("ART_MASTER", OUT / "master.png"))).convert("RGB")
-        for i, seed in enumerate([args.seed, args.seed + 1]):
+        for i, seed in enumerate([args.seed, args.seed + 1][:args.takes]):
             edit(pipe, src, REFINE, f"refine_{i + 1}", seed=seed, steps=24)
         print("Look at refine_1.png and refine_2.png; the better one becomes the new master.")
         return
