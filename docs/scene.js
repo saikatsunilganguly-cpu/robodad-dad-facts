@@ -9,11 +9,11 @@
 
   // Which frame shows each moment, and where Dad's mouth is in it (centre, half-width, chin line).
   const FRAMES = {
-    master:        { mouth: { x: 263, y: 147, hw: 17, chin: 176 } },
-    ask_listen:    { mouth: { x: 264, y: 153, hw: 17, chin: 182 } },
+    master:        { mouth: { x: 269, y: 146, hw: 15, chin: 172 } },
+    ask_listen:    { mouth: { x: 270, y: 152, hw: 15, chin: 178 } },
     think_wait:    {},
-    proud_wait:    { mouth: { x: 261, y: 150, hw: 17, chin: 179 } },
-    cheesy_wait:   { mouth: { x: 261, y: 150, hw: 17, chin: 179 } },
+    proud_wait:    { mouth: { x: 266, y: 147, hw: 15, chin: 173 } },
+    cheesy_wait:   { mouth: { x: 266, y: 147, hw: 15, chin: 173 } },
     proud_amazed:  {},
     cheesy_groan:  {},
     cheesy_cringe: {},
