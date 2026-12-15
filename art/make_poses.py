@@ -19,6 +19,7 @@ import time
 from pathlib import Path
 
 os.environ.setdefault("HF_HOME", "/tmp/hf")  # big download: keep it out of /kaggle/working (19.5 GB cap)
+os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
 
 import numpy as np
 import torch
@@ -27,7 +28,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]
 OUT = Path(os.environ.get("ART_OUT", "/kaggle/working/art_out"))
 REPO = "unsloth/FLUX.1-Kontext-dev"
-SIZE = (1248, 832)  # a Kontext-friendly 3:2 size
+SIZE = (960, 640)  # 3:2; larger runs a 16 GB T4 out of memory in attention
 
 STYLE = ("Cinematic 3D animated film still, soft painterly textures, warm lamp key light, cool blue light "
          "from a rainy window, shallow depth of field. Believable anatomy, natural hands with five fingers, "
@@ -96,8 +97,11 @@ def load_pipe():
 
 def edit(pipe, image, prompt, name, seed=7, steps=24):
     t = time.time()
+    image = image.resize(SIZE, Image.LANCZOS)
     out = pipe(image=image, prompt=prompt, guidance_scale=2.5, num_inference_steps=steps,
-               width=SIZE[0], height=SIZE[1], generator=torch.Generator("cpu").manual_seed(seed)).images[0]
+               width=SIZE[0], height=SIZE[1], max_area=SIZE[0] * SIZE[1], _auto_resize=False,
+               generator=torch.Generator("cpu").manual_seed(seed)).images[0]
+    torch.cuda.empty_cache()
     arr = np.asarray(out).astype(np.float32)
     if not np.isfinite(arr).all() or arr.mean() < 3:
         raise SystemExit(f"{name}: the image came out black (float16 overflow). Re-run with ART_DTYPE=bf16.")
