@@ -12,7 +12,8 @@ Every dataset, library and tool this project uses, with its licence. Kept up to 
 | Hugging Face `tokenizers` | https://github.com/huggingface/tokenizers | Apache 2.0 | Byte-level BPE tokenizer (Sprint 2) |
 | PyTorch | https://github.com/pytorch/pytorch | BSD-3-Clause | Training and running the model (Sprint 2) |
 | `huggingface_hub` | https://github.com/huggingface/huggingface_hub | Apache 2.0 | Uploading checkpoints (Sprint 2) |
-| Kokoro-82M text-to-speech, voice `am_michael` | https://huggingface.co/hexgrad/Kokoro-82M | Apache 2.0 | Spoken audio for every verified fact and demo joke (`voice/make_audio.py`) |
+| ElevenLabs voice Miller (Relatable Dad Vibe), Eleven v4 | https://elevenlabs.io | ElevenLabs terms, free plan: non-commercial, credit elevenlabs.io | Dad's voice for the items listed in `docs/data/voiced.json` |
+| Kokoro-82M text-to-speech, voice `am_michael` | https://huggingface.co/hexgrad/Kokoro-82M | Apache 2.0 | Earlier Dad audio for items not yet re-voiced (`voice/make_audio.py`); not drawn by the demo |
 | ElevenLabs voices Emmaline (Nova) and Valf (Leo) | https://elevenlabs.io | ElevenLabs terms, free plan | Kid reaction clips on the demo page (`docs/audio/kids/`) |
 | espeak-ng | https://github.com/espeak-ng/espeak-ng | GPL-3.0 (used as a tool, not shipped) | Pronunciation fallback used by Kokoro |
 | FFmpeg | https://ffmpeg.org | LGPL/GPL (used as a tool, not shipped) | WAV to MP3 conversion |

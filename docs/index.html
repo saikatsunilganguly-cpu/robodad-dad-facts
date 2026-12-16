@@ -207,13 +207,13 @@
   </main>
 
   <footer>
-    <p>A portfolio project by Saikat Sunil Ganguly. Dad, Nova and Leo are the RoboDad Shorts cast; the scenes were made from them with FLUX.1 Kontext [dev] (non-commercial licence). Dad's voice: Kokoro-82M (am_michael). Nova and Leo: ElevenLabs. Jokes: a hand-read selection from the shuttie/dadjokes dataset (Apache 2.0).</p>
+    <p>A portfolio project by Saikat Sunil Ganguly. Dad, Nova and Leo are the RoboDad Shorts cast; the scenes were made from them with FLUX.1 Kontext [dev] (non-commercial licence). Voices made with ElevenLabs (elevenlabs.io), free plan: Dad is Miller, Nova is Emmaline, Leo is Valf. Jokes: a hand-read selection from the shuttie/dadjokes dataset (Apache 2.0).</p>
     <p><a href="https://github.com/saikatsunilganguly-cpu/robodad-dad-facts">Code, data and how it was built</a></p>
   </footer>
 </div>
 
-<script src="draw.js?v=art2"></script>
-<script src="scene.js?v=art2"></script>
+<script src="draw.js?v=miller"></script>
+<script src="scene.js?v=miller"></script>
 <script>
 (() => {
   const $ = (id) => document.getElementById(id);
@@ -436,8 +436,12 @@
 
   const load = (name) => fetch(`data/${name}.json`).then((r) => { if (!r.ok) throw new Error(name); return r.json(); });
   RobodadScene.mount($("scene"));
-  Promise.all([load("facts"), load("jokes"), load("reactions")]).then(([f, j, r]) => {
-    facts = f; jokes = j; reactions = r;
+  Promise.all([load("facts"), load("jokes"), load("reactions"), load("voiced").catch(() => null)]).then(([f, j, r, v]) => {
+    // Only draw items Dad has a recorded voice for (see data/voiced.json).
+    const has = v ? new Set(v.ids) : null;
+    facts = has ? f.filter((x) => has.has(x.id)) : f;
+    jokes = has ? j.filter((x) => has.has(x.id)) : j;
+    reactions = r;
     buildCategories();
   }).catch(() => {
     $("surprise").disabled = true;
