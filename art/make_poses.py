@@ -88,6 +88,12 @@ SHRINK = ("Make both children smaller and younger, like real kids next to an adu
           "clothes, faces and the 3D animated film style exactly the same.")
 
 
+CLEAN = ("Repair the blurry, smudged patches in the window and wall behind the two children's heads and around "
+         "the boy's neck, so the window frame, rainy glass, trees and curtains look crisp and natural again. "
+         "Do not change the size, face, hair or pose of anyone. Keep the father, both children, the room, "
+         "the mugs, the lighting and the 3D animated film style exactly the same.")
+
+
 def load_pipe():
     """Load Kontext with a pre-quantized (GGUF Q5_K_M) transformer: it fits Kaggle's RAM and a T4.
 
@@ -130,7 +136,7 @@ def edit(pipe, image, prompt, name, seed=7, steps=24):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--step", choices=["master", "refine", "shrink", "scenes", "mouths", "all"], required=True)
+    ap.add_argument("--step", choices=["master", "refine", "shrink", "clean", "scenes", "mouths", "all"], required=True)
     ap.add_argument("--steps", type=int, default=18, help="denoising steps for scenes (mouth edits use 12)")
     ap.add_argument("--only", help="comma-separated scene names, to redo just some")
     ap.add_argument("--seed", type=int, default=7)
@@ -155,6 +161,11 @@ def main():
     if args.step == "shrink":  # second pass: both kids smaller and younger, everything else unchanged
         src = Image.open(Path(os.environ.get("ART_MASTER", ROOT / "art/refs/master_refined.png"))).convert("RGB")
         edit(pipe, src, SHRINK, f"shrink_s{args.seed}", seed=args.seed, steps=24)
+        return
+
+    if args.step == "clean":  # tidy the patches left after the kids' heads were scaled down in code
+        src = Image.open(Path(os.environ.get("ART_MASTER", ROOT / "art/refs/master_composite.png"))).convert("RGB")
+        edit(pipe, src, CLEAN, f"clean_s{args.seed}", seed=args.seed, steps=24)
         return
 
     master = Image.open(OUT / "master.png").convert("RGB")

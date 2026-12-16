@@ -8,9 +8,9 @@ apt-get -qq install -y ffmpeg > /dev/null 2>&1
 
 echo "=== 1. Kids moving (LTX-Video image-to-video)"
 pip install -q -U diffusers transformers accelerate sentencepiece imageio imageio-ffmpeg
-python video/ltx_clip.py art/refs/master_refined.png $OUT/kids_listen.mp4 \
+python video/ltx_clip.py ${VID_MASTER:-art/refs/master_refined.png} $OUT/kids_listen.mp4 \
   "The two children on the sofa listen to their father with curiosity: they blink, lean forward a little and glance at each other. The father stands smiling, holding his mug, and gestures slightly with his free hand." \
-  || VID_DTYPE=bf16 python video/ltx_clip.py art/refs/master_refined.png $OUT/kids_listen.mp4 "The two children on the sofa listen to their father with curiosity: they blink, lean forward a little and glance at each other. The father stands smiling, holding his mug."
+  || VID_DTYPE=bf16 python video/ltx_clip.py ${VID_MASTER:-art/refs/master_refined.png} $OUT/kids_listen.mp4 "The two children on the sofa listen to their father with curiosity: they blink, lean forward a little and glance at each other. The father stands smiling, holding his mug."
 python -c "from PIL import Image; Image.open('docs/art/cheesy_groan.webp').convert('RGB').save('/tmp/groan.png')"
 python video/ltx_clip.py /tmp/groan.png $OUT/kids_groan.mp4 \
   "The boy groans at his father's bad joke, covering his face with his hands and shaking his head; the girl rolls her eyes and slumps back on the sofa. The father grins proudly." \
@@ -27,7 +27,8 @@ uv pip install -q -p /tmp/ls/bin/python -r requirements.txt huggingface_hub
 cd /tmp/repo
 python - <<'PY'
 from PIL import Image
-im = Image.open("art/refs/master_refined.png").convert("RGB").resize((960, 640))
+import os
+im = Image.open(os.environ.get("VID_MASTER", "art/refs/master_refined.png")).convert("RGB").resize((960, 640))
 im.crop((139, 33, 399, 293)).resize((512, 512), Image.LANCZOS).save("/tmp/dad_face.png")
 PY
 LEN=$(ffprobe -v error -show_entries format=duration -of csv=p=0 docs/audio/F003_q.mp3)
@@ -40,7 +41,7 @@ cd /tmp/LatentSync
 # Put the talking face back into the whole scene, to judge it in place
 if [ -f $OUT/dad_face_sync.mp4 ]; then
   cd /tmp/repo
-  python -c "from PIL import Image; Image.open('art/refs/master_refined.png').convert('RGB').resize((960,640)).save('/tmp/scene.png')"
+  python -c "from PIL import Image; Image.open(__import__('os').environ.get('VID_MASTER','art/refs/master_refined.png')).convert('RGB').resize((960,640)).save('/tmp/scene.png')"
   ffmpeg -loglevel error -y -loop 1 -i /tmp/scene.png -i $OUT/dad_face_sync.mp4 \
     -filter_complex "[1:v]scale=260:260[f];[0:v][f]overlay=139:33:shortest=1" -map 1:a? -c:v libx264 -pix_fmt yuv420p -c:a aac $OUT/dad_scene_sync.mp4
 fi
