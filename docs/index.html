@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Robodad Dad Facts</title>
-<meta name="description" content="Tap once for a verified dad fact or a dad joke, read aloud by Robodad. You never know which.">
+<title>Groan-Up Fact Check</title>
+<meta name="description" content="Tap once for a verified dad fact or a dad joke, told by Dad to Nova and Leo. You never know which.">
+<link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
@@ -120,7 +121,6 @@
   }
 
   .scene { margin: 0 0 1.25rem; border-radius: var(--radius-card); overflow: hidden; box-shadow: 0 2px 0 rgba(0,0,0,.2); line-height: 0; }
-  .scene svg { width: 100%; height: auto; display: block; }
   .log { display: grid; gap: .6rem; margin-top: 1.5rem; }
   .log:empty { display: none; }
   .say { display: grid; grid-template-columns: 2.6rem 1fr; gap: .6rem; align-items: start; }
@@ -179,7 +179,7 @@
 <body>
 <div class="wrap">
   <header>
-    <h1>Robodad Dad Facts</h1>
+    <h1>Groan-Up Fact Check</h1>
     <p class="lede">Dad asks Nova and Leo a question. Sometimes the answer is a real fact, checked against two sources. Sometimes it's a dad joke. Nobody knows which until he says it.</p>
   </header>
 
@@ -207,19 +207,18 @@
   </main>
 
   <footer>
-    <p>A portfolio project by Saikat Sunil Ganguly. Dad, Nova and Leo are the RoboDad Shorts cast; the scenes were made from them with FLUX.1 Kontext [dev] (non-commercial licence). Voices made with ElevenLabs (elevenlabs.io), free plan: Dad is Miller, Nova is Emmaline, Leo is Valf. Jokes: a hand-read selection from the shuttie/dadjokes dataset (Apache 2.0).</p>
+    <p>A portfolio project by Saikat Sunil Ganguly. Dad, Nova and Leo are the RoboDad Shorts cast; the pictures were made from them with FLUX.1 Kontext [dev] (non-commercial licence) and Google Nano Banana, and brought to life with Veo 3.1 Lite in Google Flow. Voices made with ElevenLabs (elevenlabs.io), free plan: Dad is Miller, Nova is Emmaline, Leo is Valf. Jokes: a hand-read selection from the shuttie/dadjokes dataset (Apache 2.0).</p>
     <p><a href="https://github.com/saikatsunilganguly-cpu/robodad-dad-facts">Code, data and how it was built</a></p>
   </footer>
 </div>
 
-<script src="draw.js?v=miller"></script>
-<script src="scene.js?v=miller"></script>
+<script src="draw.js?v=film1"></script>
+<script src="scene.js?v=film1"></script>
 <script>
 (() => {
   const $ = (id) => document.getElementById(id);
-  const PAUSE_MS = 1400;  // the beat before the punchline
   let facts = [], jokes = [], ask = null, lastId = null;
-  let audio = new Audio();
+  const audio = new Audio();  // reused for every line: phones only allow sound from an element a tap started
   let timer = null;
 
   const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -229,18 +228,18 @@
   function stop() {
     run++;
     clearTimeout(timer);
-    cancelAnimationFrame(raf);
     audio.pause();
-    audio.onended = null;
+    audio.onended = audio.onerror = audio.onplaying = null;
   }
 
   // Play a file; if it can't play (missing or blocked), call onDone after a readable pause.
   function play(src, onDone, fallbackMs) {
-    audio = new Audio(src);
+    audio.onplaying = null;
     let done = false;
     const finish = () => { if (!done) { done = true; onDone && onDone(); } };
     audio.onended = finish;
     audio.onerror = () => { timer = setTimeout(finish, fallbackMs); };
+    audio.src = src;
     audio.play().catch(() => { timer = setTimeout(finish, fallbackMs); });
   }
 
@@ -265,57 +264,24 @@
   const readMs = (t) => Math.max(1400, t.split(/\s+/).length * 380);  // fallback when audio can't play
   const pickOne = (list) => list[Math.floor(Math.random() * list.length)];
 
-  // Lip sync: the mouth follows the loudness of the voice clip, read through Web Audio.
-  let actx = null, raf = 0;
-  function mouthLoop(who, getLevel) {
-    cancelAnimationFrame(raf);
-    let smooth = 0;
-    const tick = () => {
-      const lvl = getLevel();
-      if (lvl == null) { RobodadScene.talk(who, null); return; }
-      smooth = smooth * 0.45 + lvl * 0.55;
-      RobodadScene.talk(who, smooth);
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-  }
-
-  // Resolves when the clip ends, or after a readable pause if it can't play.
-  // While it plays, the speaker's mouth moves with the sound.
-  function speak(src, text, who) {
+  // Resolves when the line ends, or after a readable pause if it can't play.
+  // onStart(seconds) runs once, when the voice really starts, so the picture moves with it.
+  function speak(src, text, onStart) {
     return new Promise((resolve) => {
-      audio = new Audio(src);
-      let done = false, faking = false, fakeStart = 0;
-      const finish = () => { if (!done) { done = true; cancelAnimationFrame(raf); RobodadScene.talk(who, null); resolve(); } };
-      audio.onended = finish;
-      let analyser = null, buf = null;
-      try {
-        actx = actx || new (window.AudioContext || window.webkitAudioContext)();
-        if (actx.state === "suspended") actx.resume();
-        const srcNode = actx.createMediaElementSource(audio);
-        analyser = actx.createAnalyser();
-        analyser.fftSize = 512;
-        srcNode.connect(analyser);
-        analyser.connect(actx.destination);
-        buf = new Uint8Array(analyser.fftSize);
-      } catch (e) { analyser = null; }
-      const level = () => {
-        if (done) return null;
-        if (faking || !analyser) {  // no sound: flap in a talking rhythm so the line still reads as speech
-          const t = (performance.now() - fakeStart) / 1000;
-          return Math.max(0, 0.45 + 0.45 * Math.sin(t * 17) * Math.sin(t * 5.3));
-        }
-        analyser.getByteTimeDomainData(buf);
-        let sum = 0;
-        for (let i = 0; i < buf.length; i++) { const v = (buf[i] - 128) / 128; sum += v * v; }
-        return Math.min(1, Math.sqrt(sum / buf.length) * 5.5);
-      };
+      const me = run;
+      let done = false, started = false;
+      const start = (secs) => { if (!started && me === run) { started = true; onStart && onStart(secs); } };
+      const finish = () => { if (!done) { done = true; resolve(); } };
       const fallback = () => {
-        faking = true; fakeStart = performance.now();
+        if (started || done || me !== run) return;
+        start(readMs(text) / 1000);
         timer = setTimeout(finish, readMs(text));
       };
+      audio.onended = finish;
       audio.onerror = fallback;
-      audio.play().then(() => mouthLoop(who, level)).catch(() => { fallback(); mouthLoop(who, level); });
+      audio.onplaying = () => start(isFinite(audio.duration) && audio.duration > 0 ? audio.duration : readMs(text) / 1000);
+      audio.src = src;
+      audio.play().catch(fallback);
     });
   }
 
@@ -346,25 +312,24 @@
     const qSrc = isFact ? `audio/${item.id}_q.mp3` : `audio/${item.id}_setup.mp3`;
     const aSrc = isFact ? `audio/${item.id}.mp3` : `audio/${item.id}_punch.mp3`;
 
-    scene.set({ dad: "ask", kids: "listen" });
     say("dad", esc(question));
-    await speak(qSrc, question, "dad"); if (!live()) return;
+    await speak(qSrc, question, scene.ask); if (!live()) return;
 
-    scene.set({ dad: "think", kids: "wait" });
+    scene.wait();
     const pause = say("dad", `<span class="dots"><span>.</span><span>.</span><span>.</span></span>`);
-    await sleep(isFact ? 1500 : 1300); if (!live()) return;
+    await sleep(2600); if (!live()) return;
 
-    scene.set({ dad: isFact ? "proud" : "cheesy", kids: "wait" });
     pause.classList.add("answer");
     pause.innerHTML = `<span class="sr">Dad: </span>${esc(answer)}`;
-    await speak(aSrc, answer, "dad"); if (!live()) return;
+    await speak(aSrc, answer, scene.answer); if (!live()) return;
 
     const mood = isFact ? "fact" : jokeMood();
     const r = pickOne(reactions[mood]);
-    scene.set({ dad: isFact ? "proud" : "cheesy", kids: mood === "fact" ? "amazed" : mood });
-    say(r.kid, esc(r.line));
+    scene.react(isFact ? "amazed" : mood);
     showResult(kind, item);
-    await speak(`audio/kids/${r.id}.mp3`, r.line, r.kid);
+    await sleep(isFact ? 700 : 1500); if (!live()) return;  // the kids move first, then speak
+    say(r.kid, esc(r.line));
+    await speak(`audio/kids/${r.id}.mp3`, r.line);
   }
 
   function showResult(kind, item) {

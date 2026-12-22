@@ -14,6 +14,8 @@ Every dataset, library and tool this project uses, with its licence. Kept up to 
 | `huggingface_hub` | https://github.com/huggingface/huggingface_hub | Apache 2.0 | Uploading checkpoints (Sprint 2) |
 | ElevenLabs voice Miller (Relatable Dad Vibe), Eleven v4 | https://elevenlabs.io | ElevenLabs terms, free plan: non-commercial, credit elevenlabs.io | Dad's voice for the items listed in `docs/data/voiced.json` |
 | Kokoro-82M text-to-speech, voice `am_michael` | https://huggingface.co/hexgrad/Kokoro-82M | Apache 2.0 | Earlier Dad audio for items not yet re-voiced (`voice/make_audio.py`); not drawn by the demo |
+| FLUX.1 Kontext [dev] | https://huggingface.co/black-forest-labs/FLUX.1-Kontext-dev | FLUX.1 [dev] Non-Commercial License | First pictures of the cast together (`art/`), which the scene picture was edited from |
+| Google Flow: Nano Banana 3 and Veo 3.1 Lite | https://flow.google.com | Google terms; free daily credits; clips carry an invisible SynthID mark | The scene picture (`docs/video/hub.webp`) and the clips (`docs/video/*.mp4`) |
 | ElevenLabs voices Emmaline (Nova) and Valf (Leo) | https://elevenlabs.io | ElevenLabs terms, free plan | Kid reaction clips on the demo page (`docs/audio/kids/`) |
 | espeak-ng | https://github.com/espeak-ng/espeak-ng | GPL-3.0 (used as a tool, not shipped) | Pronunciation fallback used by Kokoro |
 | FFmpeg | https://ffmpeg.org | LGPL/GPL (used as a tool, not shipped) | WAV to MP3 conversion |

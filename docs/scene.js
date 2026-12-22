@@ -1,112 +1,81 @@
-// The living-room scene: Trail Dad asks, Nova and Leo react. Nine film-style frames of the
-// RoboDad Shorts cast (made with FLUX.1 Kontext [dev] from one master image, see art/), crossfaded
-// as the moment changes, plus a jaw that moves with Dad's voice.
-//   RobodadScene.set({ dad, kids })   dad: idle | ask | think | proud | cheesy
-//                                     kids: listen | wait | amazed | groan | cringe | laugh
-//   RobodadScene.talk(who, level)     level 0..1 opens Dad's mouth; null closes it
+// The living-room scene, in video. Every clip starts and ends on the same picture (hub.webp),
+// so they join in any order without a visible jump. Sound comes from the page's own voice files;
+// the clips themselves are silent.
+//   RobodadScene.idle()            the family waits (idle clip if there is one, else the still)
+//   RobodadScene.ask(seconds)      Dad talks from the start of his clip, for a question
+//   RobodadScene.answer(seconds)   Dad talks and finishes, mouth closed, as the line ends
+//   RobodadScene.wait()            the suspense: Dad smirks, the kids think
+//   RobodadScene.react(mood)       amazed | groan | cringe | laugh
 (function (root) {
-  const W = 960, H = 640; // frame size; mouth positions below are in these pixels
+  const LEN = 8;        // every clip is 8 seconds
+  const TAIL = 0.4;     // Dad's mouth is closed for the last 0.4 s of the talk clip
+  const V = "?v=film1";
+  // Clips that exist. Add a name here once docs/video/<name>.mp4 is in place.
+  const CLIPS = ["talk", "wait", "groan"];
+  // What to show when a mood has no clip of its own yet.
+  const FALLBACK = { cringe: "groan", laugh: "groan" };
 
-  // Which frame shows each moment, and where Dad's mouth is in it (centre, half-width, chin line).
-  const FRAMES = {
-    master:        { mouth: { x: 269, y: 146, hw: 15, chin: 172 } },
-    ask_listen:    { mouth: { x: 270, y: 152, hw: 15, chin: 178 } },
-    think_wait:    {},
-    proud_wait:    { mouth: { x: 266, y: 147, hw: 15, chin: 173 } },
-    cheesy_wait:   { mouth: { x: 266, y: 147, hw: 15, chin: 173 } },
-    proud_amazed:  {},
-    cheesy_groan:  {},
-    cheesy_cringe: {},
-    cheesy_laugh:  {},
-  };
-
-  function frameFor(dad, kids) {
-    if (dad === "ask") return "ask_listen";
-    if (dad === "think") return "think_wait";
-    if (kids === "wait") return dad === "cheesy" ? "cheesy_wait" : "proud_wait";
-    if (kids === "amazed") return "proud_amazed";
-    if (["groan", "cringe", "laugh"].includes(kids)) return `cheesy_${kids}`;
-    return "master";
-  }
-
-  let box = null, canvas = null, ctx = null, current = "master";
-  const imgs = {};
-  const patch = document.createElement("canvas");
-  const pctx = patch.getContext("2d");
+  const vids = {};
+  let current = null, still = false;
 
   function mount(el) {
-    box = el;
+    still = root.matchMedia && root.matchMedia("(prefers-reduced-motion: reduce)").matches;
     el.classList.add("film");
-    el.innerHTML = Object.keys(FRAMES).map((n) =>
-      `<img src="art/${n}.webp" alt="" data-frame="${n}" decoding="async"${n === "master" ? ' class="on"' : ""}>`).join("") +
-      `<canvas width="${W}" height="${H}" aria-hidden="true"></canvas>`;
     el.setAttribute("role", "img");
     el.setAttribute("aria-label", "Dad in a bucket hat and plaid shirt holds his World's Okayest Dad mug in the living room; Nova and Leo sit on the couch.");
-    el.querySelectorAll("img").forEach((im) => { imgs[im.dataset.frame] = im; });
-    canvas = el.querySelector("canvas");
-    ctx = canvas.getContext("2d");
-    if (!document.getElementById("film-style")) {
-      const st = document.createElement("style");
-      st.id = "film-style";
-      st.textContent = `
-        .film { position: relative; aspect-ratio: 3 / 2; background: #1a1410; }
-        .film img, .film canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
-        .film img { opacity: 0; transition: opacity .28s ease; }
-        .film img.on { opacity: 1; }
-        .film canvas { pointer-events: none; }
-        @media (prefers-reduced-motion: reduce) { .film img { transition: none; } }`;
-      document.head.appendChild(st);
+    el.innerHTML = `<img src="video/hub.webp${V}" alt="" width="1280" height="720">`;
+    if (!still) CLIPS.forEach((n) => {
+      const v = document.createElement("video");
+      v.muted = true; v.defaultMuted = true; v.playsInline = true;
+      v.setAttribute("muted", ""); v.setAttribute("playsinline", "");
+      v.preload = "auto"; v.tabIndex = -1; v.dataset.clip = n;
+      v.src = `video/${n}.mp4${V}`;
+      // A clip that finishes is already back on the hub picture, so fade to the still.
+      v.addEventListener("ended", () => { if (current === n) idle(); });
+      v.addEventListener("error", () => { delete vids[n]; if (current === n) idle(); });
+      el.appendChild(v);
+      vids[n] = v;
+    });
+    const st = document.createElement("style");
+    st.textContent = `
+      .film { position: relative; aspect-ratio: 16 / 9; background: #1a1410; }
+      .film img, .film video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+      .film video { opacity: 0; transition: opacity .22s ease; pointer-events: none; }
+      .film video.on { opacity: 1; }`;
+    document.head.appendChild(st);
+    idle();
+  }
+
+  function show(name, at = 0, loop = false) {
+    const v = vids[name];
+    const old = current && vids[current];
+    if (!v) { if (old) { old.classList.remove("on"); old.pause(); } current = null; return; }
+    v.loop = loop;
+    try { v.currentTime = at; } catch (e) { /* not loaded yet: it starts from the beginning */ }
+    v.style.zIndex = 2;
+    v.classList.add("on");
+    const p = v.play(); if (p) p.catch(() => {});
+    if (old && old !== v) {
+      old.style.zIndex = 1;
+      setTimeout(() => { if (current !== old.dataset.clip) { old.classList.remove("on"); old.pause(); } }, 240);
     }
+    current = name;
   }
 
-  function set({ dad = "idle", kids = "listen" } = {}) {
-    const next = frameFor(dad, kids);
-    if (next === current || !imgs[next]) return;
-    imgs[next].classList.add("on");
-    imgs[current].classList.remove("on");
-    current = next;
-    ctx && ctx.clearRect(0, 0, W, H);
+  const idle = () => show("idle", 0, true);
+  const wait = () => show("wait", 0.35);
+  const ask = (seconds) => show("talk", 0, seconds > LEN);
+  // Start part-way in so the clip runs out exactly when the line does. Long lines go round again.
+  function answerStart(seconds) {
+    const need = (seconds || 3) + TAIL;
+    const rest = need % LEN;
+    return { at: rest === 0 ? 0 : LEN - rest, loops: Math.floor(need / LEN) };
+  }
+  const answer = (seconds) => { const s = answerStart(seconds); show("talk", s.at, s.loops > 0); };
+  function react(mood) {
+    const name = CLIPS.includes(mood) ? mood : FALLBACK[mood];
+    if (name) show(name, 0.35); else idle();
   }
 
-  // Jaw drop: a dark gap opens on the lip line and the lower lip and chin slide down with it,
-  // feathered at the edges so it blends into the painted face.
-  function talk(who, level) {
-    if (!ctx) return;
-    ctx.clearRect(0, 0, W, H);
-    const m = FRAMES[current].mouth;
-    const im = imgs[current];
-    if (who !== "dad" || level == null || !m || !im.complete || !im.naturalWidth) return;
-    const open = Math.max(0, Math.min(1, level)) * 7.5;
-    if (open < 0.6) return;
-    const sx = im.naturalWidth / W, sy = im.naturalHeight / H;
-
-    // 1. the mouth gap: a soft dark oval, darker in the middle like a real open mouth
-    ctx.save();
-    const cy = m.y + open * 0.45, rx = m.hw * 0.72, ry = open * 0.6 + 0.6;
-    const g = ctx.createRadialGradient(m.x, cy, 0, m.x, cy, rx);
-    g.addColorStop(0, "rgba(40,14,12,.95)"); g.addColorStop(0.7, "rgba(62,24,20,.9)"); g.addColorStop(1, "rgba(90,40,32,0)");
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.ellipse(m.x, cy, rx, ry, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-
-    // 2. the lower lip and chin, moved down by the opening, with soft edges
-    const pw = Math.round(m.hw * 3.4), ph = Math.round(m.chin - m.y + 10);
-    const px = m.x - pw / 2, py = m.y + 1;
-    patch.width = pw; patch.height = ph;
-    pctx.clearRect(0, 0, pw, ph);
-    pctx.drawImage(im, px * sx, py * sy, pw * sx, ph * sy, 0, 0, pw, ph);
-    pctx.globalCompositeOperation = "destination-in";
-    const gx = pctx.createLinearGradient(0, 0, pw, 0);
-    gx.addColorStop(0, "rgba(0,0,0,0)"); gx.addColorStop(0.28, "#000"); gx.addColorStop(0.72, "#000"); gx.addColorStop(1, "rgba(0,0,0,0)");
-    pctx.fillStyle = gx; pctx.fillRect(0, 0, pw, ph);
-    const gy = pctx.createLinearGradient(0, 0, 0, ph);
-    gy.addColorStop(0, "#000"); gy.addColorStop(0.7, "#000"); gy.addColorStop(1, "rgba(0,0,0,0)");
-    pctx.fillStyle = gy; pctx.fillRect(0, 0, pw, ph);
-    pctx.globalCompositeOperation = "source-over";
-    ctx.drawImage(patch, px, py + open);
-  }
-
-  root.RobodadScene = { mount, set, talk };
-})(this);
+  root.RobodadScene = { mount, idle, ask, answer, wait, react, answerStart };
+})(typeof window !== "undefined" ? window : globalThis);
