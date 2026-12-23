@@ -9,11 +9,9 @@
 (function (root) {
   const LEN = 8;        // every clip is 8 seconds
   const TAIL = 0.4;     // Dad's mouth is closed for the last 0.4 s of the talk clip
-  const V = "?v=film1";
+  const V = "?v=film2";
   // Clips that exist. Add a name here once docs/video/<name>.mp4 is in place.
-  const CLIPS = ["talk", "wait", "groan"];
-  // What to show when a mood has no clip of its own yet.
-  const FALLBACK = { cringe: "groan", laugh: "groan" };
+  const CLIPS = ["idle", "talk", "wait", "amazed", "groan", "laugh"];
 
   const vids = {};
   let current = null, still = false;
@@ -73,8 +71,8 @@
   }
   const answer = (seconds) => { const s = answerStart(seconds); show("talk", s.at, s.loops > 0); };
   function react(mood) {
-    const name = CLIPS.includes(mood) ? mood : FALLBACK[mood];
-    if (name) show(name, 0.35); else idle();
+    const clip = mood === "cringe" ? "groan" : mood; // a cringe uses the groan clip
+    if (CLIPS.includes(clip)) show(clip, 0.35); else idle();
   }
 
   root.RobodadScene = { mount, idle, ask, answer, wait, react, answerStart };
