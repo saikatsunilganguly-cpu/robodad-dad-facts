@@ -2,7 +2,7 @@
 
 Tap one button and you get a dad fact or a dad joke. You never know which until it's revealed.
 
-> **Status:** Sprint 1 of 4 (Data). The demo, the model and a full write-up arrive by January 2027.
+> **Archived.** This project moved to **[Groan-Up Fact Check](https://github.com/saikatsunilganguly-cpu/groan-up-fact-check)**, where the facts, the tiny model and the game now live. [Play it](https://groan-up-fact-check-09pr.onrender.com). This repo stays online as the record of the early sprints.
 
 ## What it is
 
